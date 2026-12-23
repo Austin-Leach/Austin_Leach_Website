@@ -1,34 +1,30 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Austin Leach's personal display: résumé, interests, family, and more.">
-  <meta name="theme-color" content="#111511">
-  <title>Austin Leach | Personal display</title>
-  <link rel="stylesheet" href="display.css">
-  <script src="display.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0d0d">
+<link rel="icon" href="data:,">
+<title>Austin Leach | Aerospace engineer</title>
+<link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="display.css">
+<script defer src="content.js"></script>
+<script defer src="display.js"></script>
+<script defer src="orbit.js"></script>
 </head>
 <body>
-  <a class="skip" href="#screen">Skip to display content</a>
-  <header class="masthead"><a href="#home">AL <span>/ AUSTIN LEACH</span></a><span class="edition">PERSONAL DISPLAY &nbsp; / &nbsp; 001</span></header>
-  <main>
-    <div class="intro"><span class="eyebrow">A DIFFERENT POINT OF VIEW</span><p>A little about me.<br>A display to explore.</p><span class="intro-note">SELECT A PERIMETER BUTTON<br>TO GET TO KNOW AUSTIN.</span></div>
-    <div class="instrument" aria-label="Personal multifunction display">
-      <span class="screw tl" aria-hidden="true"></span><span class="screw tr" aria-hidden="true"></span><span class="screw bl" aria-hidden="true"></span><span class="screw br" aria-hidden="true"></span>
-      <nav class="rail rail-top" aria-label="Top pushbuttons"></nav>
-      <nav class="rail rail-left" aria-label="Left pushbuttons"></nav>
-      <section id="screen" class="screen" tabindex="-1" aria-label="Display content">
-        <header class="screen-header"><span>AL / PERSONAL SYSTEM</span><span><i></i> ONLINE</span></header>
-        <div class="screen-body" id="content" tabindex="0" aria-label="Section content"></div>
-        <footer class="screen-footer"><span id="page-status" role="status"></span><span>MANUAL SELECT <b>+</b></span></footer>
-      </section>
-      <nav class="rail rail-right" aria-label="Right pushbuttons"></nav>
-      <nav class="rail rail-bottom" aria-label="Bottom pushbuttons"></nav>
-      <span class="bezel-label">MULTIFUNCTION DISPLAY</span><span class="bezel-serial">AL — 01</span>
-    </div>
-    <footer class="page-footer"><span><i></i> ALL SYSTEMS PERSONAL</span><a href="#help">PB 20 / CONTROLS & HELP ↗</a></footer>
-    <noscript><p>Please enable JavaScript to operate this display. <a href="https://github.com/Austin-Leach">GitHub</a> · <a href="https://www.linkedin.com/in/adaleach/">LinkedIn</a></p></noscript>
-  </main>
-</body>
-</html>
+<a class="skip" href="#about">Skip to about</a>
+<header><a class="brand" href="#home" aria-label="Austin Leach home"><b aria-hidden="true">AL</b></a>
+<button id="menu" aria-controls="nav" aria-expanded="false">Menu</button><nav id="nav" aria-label="Main"></nav></header>
+<main>
+<section id="home" aria-label="Introduction">
+<div class="stage">
+<div class="orbit"><canvas role="img" aria-label="A satellite linked to three F-15s and ships over the Pacific Ocean"></canvas></div>
+<div class="intro"><h1><span>Austin</span> <span>Leach</span></h1><p id="statement"></p>
+<div class="actions"><a class="solid" href="#projects">View projects <span>↓</span></a><a href="#resume">Résumé <span>↓</span></a></div></div>
+</div>
+
+</section>
+</main>
+<dialog aria-labelledby="projectTitle"><button id="close">Close ×</button><div id="detail"></div></dialog>
+</body></html>
