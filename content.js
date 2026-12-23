@@ -1,13 +1,14 @@
 // Edit these trusted local strings to update the page. Empty project titles show “to add”.
 const profile = {
   statement: 'My background spans F-15 mission systems integration, space systems, program execution, and aerospace manufacturing.',
-  about: 'I like figuring out how the pieces fit together.',
+  about: 'I’m interested in a little bit of everything.',
   bio: [
-    'On the F-15, that means working with pilots, software teams and test engineers to understand what the aircraft needs to do and how we’ll know it works.',
-    'I came to integration through manufacturing, program planning and production. Each job changed the questions I ask when I look at a design.',
-    'Away from work, I make time for family, adventures with friends and a good anime series. This is where I’ll keep track of what I’m learning along the way.'
+    'I’m an aerospace engineer with a background in manufacturing, program planning, production operations, and systems integration.',
+    'Throughout my career, I’ve been lucky to work with some really great teams. What I’m best at, and enjoy most, is bringing the right people together to figure out what actually works.',
+    'Outside of work, I’m always trying out new hobbies. I make time for family and friends, and I love anime, death metal, and getting out on the water in a kayak. I’m still figuring things out as I go, and there’s still so much I want to see, learn, and experience.'
   ],
-  photo: 'assets/austin-portrait.png',
+  careerStart: '2019-02',
+  photo: 'assets/austin-portrait.jpg',
   resume: 'assets/Resume_Austin_Leach_260902.pdf',
   contacts: [['Email','ada.leach@gmail.com','mailto:ada.leach@gmail.com'],['LinkedIn','adaleach','https://www.linkedin.com/in/adaleach/'],['GitHub','Austin-Leach','https://github.com/Austin-Leach']],
   jobs: [

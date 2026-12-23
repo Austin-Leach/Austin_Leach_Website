@@ -1,10 +1,12 @@
 // Pacific link uses a 640 by 700 drawing area. Only the canvas changes on resize.
 (async () => {
 const canvas=document.querySelector('.orbit canvas')
+const backup=document.querySelector('.globe-backup')
 const c=canvas.getContext('2d')
 const response=await fetch('assets/land.json')
 if(!response.ok) throw new Error('Unable to load the globe coastline')
 const land=await response.json()
+if(!Array.isArray(land) || land.length!==360 || !land.every(row=>Array.isArray(row) && row.length%2===0 && row.every(Number.isFinite))) throw new Error('Invalid coastline data')
 
 const paper='#f2f0eb',black='#090d10',slate='#86959f',rust='#99553b',dim='#425562',tau=2*Math.PI
 function stroke(shape,color=paper,w=1.4,fill=null){
@@ -153,6 +155,12 @@ function draw(){
    fighter(-49,24,1)
  })
 }
-new ResizeObserver(draw).observe(canvas)
+canvas.hidden=false
+backup.hidden=true
 draw()
-})()
+new ResizeObserver(draw).observe(canvas)
+})().catch(error=>{
+ document.querySelector('.orbit canvas').hidden=true
+ document.querySelector('.globe-backup').hidden=false
+ console.warn('Using static Pacific illustration.',error)
+})

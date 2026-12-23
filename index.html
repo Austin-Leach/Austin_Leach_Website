@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d0d0d">
 <link rel="icon" href="data:,">
 <title>Austin Leach | Aerospace engineer</title>
-<link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="display.css">
 <script defer src="content.js"></script>
 <script defer src="display.js"></script>
@@ -15,16 +15,35 @@
 <body>
 <a class="skip" href="#about">Skip to about</a>
 <header><a class="brand" href="#home" aria-label="Austin Leach home"><b aria-hidden="true">AL</b></a>
-<button id="menu" aria-controls="nav" aria-expanded="false">Menu</button><nav id="nav" aria-label="Main"></nav></header>
+<button id="menu" aria-controls="nav" aria-expanded="false">Menu</button><nav id="nav" aria-label="Main"><a href="#about">About</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#interests">Interests</a><a href="#resume">Résumé</a><a href="#contact">Contact</a></nav></header>
 <main>
 <section id="home" aria-label="Introduction">
 <div class="stage">
-<div class="orbit"><canvas role="img" aria-label="A satellite linked to three F-15s and ships over the Pacific Ocean"></canvas></div>
-<div class="intro"><h1><span>Austin</span> <span>Leach</span></h1><p id="statement"></p>
+<div class="orbit"><img class="globe-backup" src="assets/pacific.png" alt="Satellite links to F-15s and ships over the Pacific Ocean"><canvas hidden role="img" aria-label="A satellite linked to three F-15s and ships over the Pacific Ocean"></canvas></div>
+<div class="intro"><h1><span>Austin</span> <span>Leach</span></h1><p id="statement">My background spans F-15 mission systems integration, space systems, program execution, and aerospace manufacturing.</p>
 <div class="actions"><a class="solid" href="#projects">View projects <span>↓</span></a><a href="#resume">Résumé <span>↓</span></a></div></div>
 </div>
 
 </section>
+<!-- Static sections -->
+<section id="about" class="block"><h2>About</h2><div class="body"><div class="bio"><h3>I’m interested in a little bit of everything.</h3><p>I’m an aerospace engineer with a background in manufacturing, program planning, production operations, and systems integration.</p><p>Throughout my career, I’ve been lucky to work with some really great teams. What I’m best at, and enjoy most, is bringing the right people together to figure out what actually works.</p><p>Outside of work, I’m always trying out new hobbies. I make time for family and friends, and I love anime, death metal, and getting out on the water in a kayak. I’m still figuring things out as I go, and there’s still so much I want to see, learn, and experience.</p></div>
+<figure><img loading="lazy" src="assets/austin-portrait.jpg" alt="Portrait of Austin Leach">
+<figcaption class="degrees" id="education" aria-label="Education"><div><span class="date">May 2025</span><div><strong>M.S. in Space Systems</strong><span class="school">Florida Institute of Technology</span></div></div><div><span class="date">Dec 2018</span><div><strong>B.S. in Aerospace Engineering</strong><span class="school">Embry-Riddle Aeronautical University</span><span class="study">Study abroad in Dubai, United Arab Emirates · Winter 2017</span></div></div></figcaption></figure></div></section>
+<section id="experience" class="block"><h2>Experience</h2><div class="body"><details><summary><span class="date">Jun 2024 – Present</span><strong>Boeing</strong><span>F-15 Mission Systems Integration Engineer</span></summary><p>I design and test weapon integration for the Common Flexible Weapon Interface at Boeing Defense, Space & Security. I work with pilots and program teams to define capabilities. I also wrote onboarding guides and mentor incoming engineers.</p></details>
+<details><summary><span class="date">Jun 2021 – May 2024</span><strong>Lockheed Martin</strong><span>Integrated Program Planner / Production Operations Lead</span></summary><p>I connected the master schedule to the program plan, supported monthly earned value reviews and recommended changes to staffing and sequencing. In August 2022, I moved into production operations for Next Generation Interceptor, leading work on booster structures, flight cables and electrical ground support equipment. I managed cost and schedule and maintained build authorization for more than 300 part numbers.</p></details>
+<details><summary><span class="date">Feb 2019 – Apr 2021</span><strong>Heizer Aerospace</strong><span>Program Manager</span></summary><p>I managed a $17 million C-130 contract and helped negotiate four more years of support. I also coordinated engineering reviews, quotes and purchase orders for eight to ten customers.</p></details></div></section>
+<section id="projects" class="block"><h2>Projects</h2><div class="body"><h3>C-130 program</h3><p>I managed the manufacturing contract and worked with our leadership team on the follow-on award. The extension covered four more years of support.</p>
+<h3>F-15 integration</h3><p>I work with pilots and engineers to define mission system capabilities, then test how the integrated systems perform.</p>
+<h3>Personal website</h3><p>I’m building this site as a place to share my work and try ideas. I drew the Pacific globe, aircraft and satellite links on a canvas using Natural Earth coastline data.</p>
+<h3>Next Generation Interceptor</h3><p>I coordinated manufacturing readiness ahead of design reviews and briefed the Missile Defense Agency on our progress toward manufacturing readiness level 6.</p></div></section>
+<section id="skills" class="block"><h2>Skills</h2><div class="body"><p><b>Engineering</b> · Systems integration, Requirements, MBSE, MATLAB / Simulink, DOORS</p>
+<p><b>Operations</b> · Program planning, Production, Earned value, Agile, MS Project</p>
+<p><b>Familiar tools</b> · Python, JavaScript, C++, CATIA V5, STK, FreeFlyer</p></div></section>
+<section id="interests" class="block"><h2>Interests</h2><div class="body"><p>Aerospace and defense technology · Travel · Adventures with friends · Family · Self-improvement · Anime</p></div></section>
+<section id="resume" class="block"><h2>Résumé</h2><div class="body"><div class="actions"><a href="assets/Resume_Austin_Leach_260902.pdf">View PDF</a><a href="assets/Resume_Austin_Leach_260902.pdf" download>Download</a></div></div></section>
+<section id="contact" class="block"><h2>Contact</h2><div class="body"><div class="contact"><h3>Email</h3><a href="mailto:ada.leach@gmail.com">ada.leach@gmail.com</a></div>
+<div class="contact"><h3>LinkedIn</h3><a href="https://www.linkedin.com/in/adaleach/">adaleach</a></div>
+<div class="contact"><h3>GitHub</h3><a href="https://github.com/Austin-Leach">Austin-Leach</a></div></div></section>
 </main>
 <dialog aria-labelledby="projectTitle"><button id="close">Close ×</button><div id="detail"></div></dialog>
 </body></html>
