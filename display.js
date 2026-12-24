@@ -14,16 +14,9 @@ function drawing(i) {
   return `<svg class="drawing" viewBox="0 0 320 160" aria-hidden="true"><path d="${lines[i][0]}"/>${i===2?[[36,90],[74,90],[116,48],[198,48],[240,90],[282,90],[152,120],[210,120]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5"/>`).join(''):''}<path class="trace" pathLength="1" d="${lines[i][1]}"/></svg>`
 }
 $('#statement').textContent=profile.statement
-function yearsInAerospace(today = new Date()){
-  const [year, month] = profile.careerStart.split('-').map(Number)
-  return today.getFullYear() - year - (today.getMonth() + 1 < month ? 1 : 0)
-}
-const degreeSummary = profile.education.map(([date,degree,school,note]) =>
-  `<div><span class="date">${date}</span><div><strong>${degree}</strong><span class="school">${school}</span>${note ? `<span class="study">${note}</span>` : ''}</div></div>`
-).join('')
 const sections = [
-  ['about','About',`<div class="bio"><h3>${profile.about}</h3>${profile.bio.map(p=>`<p>${p}</p>`).join('')}</div><figure><img loading="lazy" src="${profile.photo}" alt="Portrait of Austin Leach"><figcaption id="education" class="degrees" aria-label="Education">${degreeSummary}</figcaption></figure>`],
-  ['experience','Experience',`<p class="tenure">${yearsInAerospace()} years in the aerospace industry</p>` + profile.jobs.map(([date,company,title,body])=>`<details><summary><span class="date">${date}</span><strong>${company}</strong><span>${title}</span></summary><p>${body}</p></details>`).join('')],
+  ['about','About',aboutHTML()],
+  ['experience','Experience',experienceHTML()],
   ['projects','Projects',`<div class="gallery">${profile.projects.map(([type,title],i)=>`<button data-project="${i}" aria-haspopup="dialog">${drawing(i)}<span>${title||type+' '+add} <i>↗</i></span></button>`).join('')}</div>`],
   ['skills','Skills',profile.skills.map(([group,...skills])=>`<div class="bus"><h3>${group}</h3><ul>${skills.map(skill=>`<li>${skill}</li>`).join('')}</ul></div>`).join('')],
   ['interests','Interests',profile.interests.map((item,i)=>`<button class="string" style="--weight:${3.5-i*.5}px">${item}<svg aria-hidden="true" viewBox="0 0 100 30" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M0 15H100"/></svg></button>`).join('')],

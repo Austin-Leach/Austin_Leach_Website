@@ -1,4 +1,4 @@
-// Pacific link uses a 640 by 700 drawing area. Only the canvas changes on resize.
+// Match the inline guide lines and the static image at every viewport size.
 (async () => {
 const canvas=document.querySelector('.orbit canvas')
 const backup=document.querySelector('.globe-backup')
@@ -8,7 +8,7 @@ if(!response.ok) throw new Error('Unable to load the globe coastline')
 const land=await response.json()
 if(!Array.isArray(land) || land.length!==360 || !land.every(row=>Array.isArray(row) && row.length%2===0 && row.every(Number.isFinite))) throw new Error('Invalid coastline data')
 
-const paper='#f2f0eb',black='#090d10',slate='#86959f',rust='#99553b',dim='#425562',tau=2*Math.PI
+const paper='#f2f0eb',black='#090d10',slate='#86959f',dim='#425562',tau=2*Math.PI
 function stroke(shape,color=paper,w=1.4,fill=null){
  const p=typeof shape==='string'?new Path2D(shape):shape
  if(fill){c.fillStyle=fill;c.fill(p)}
@@ -112,28 +112,17 @@ function globe(R,longitude=170){
   circle(R,steel)
 }
 
-
-
-
 function draw(){
- const w=canvas.clientWidth,h=canvas.clientHeight
- if(!w || !h)return
- const d=Math.min(devicePixelRatio || 1,2)
- canvas.width=Math.round(w*d)
- canvas.height=Math.round(h*d)
- const k=Math.min(w/640,h/700)
- c.scale(d,d)
- c.translate(w/2,h/2)
- c.scale(k,k)
- c.translate(-320,-350)
+ canvas.width=1320
+ canvas.height=1400
+ c.scale(2,2)
+ c.translate(10,0)
  c.lineJoin='round'
  c.lineCap='round'
 
- // Leave room for both solar panels on narrow screens.
- const sx=Math.max(29,320-w/(2*k)+89), sy=105
+ // Keep the satellite fixed relative to the globe and SVG guides.
+ const sx=89, sy=105
  for(let i=0;i<105;i++)ring((i*397%647),i*i*53%697,.38+(i%3)*.16,null,0,dim)
- line(-600,sy-2,1200,sy+13,rust,1.5)
- line(sx+4,-300,sx-10,1200,rust,1.5)
  circle(286*1.06,'#9ca7ad')
  globe(286)
  circle(287,'#c1d4dd')
@@ -155,10 +144,9 @@ function draw(){
    fighter(-49,24,1)
  })
 }
+draw()
 canvas.hidden=false
 backup.hidden=true
-draw()
-new ResizeObserver(draw).observe(canvas)
 })().catch(error=>{
  document.querySelector('.orbit canvas').hidden=true
  document.querySelector('.globe-backup').hidden=false

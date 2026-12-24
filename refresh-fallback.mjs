@@ -3,12 +3,10 @@ import {readFileSync, writeFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 const page = new URL('index.html', import.meta.url)
 const source = readFileSync(new URL('content.js', import.meta.url),'utf8')
-const data = runInNewContext(source + '\nprofile')
+const data = runInNewContext(source + '\n({...profile, aboutSection: aboutHTML(), experience: experienceHTML()})')
 const sections = [
-  ['about','About',`<div class="bio"><h3>${data.about}</h3>${data.bio.map(p=>`<p>${p}</p>`).join('')}</div>
-<figure><img loading="lazy" src="${data.photo}" alt="Portrait of Austin Leach">
-<figcaption class="degrees" id="education" aria-label="Education">${data.education.map(([date,degree,school,note])=>`<div><span class="date">${date}</span><div><strong>${degree}</strong><span class="school">${school}</span>${note?`<span class="study">${note}</span>`:''}</div></div>`).join('')}</figcaption></figure>`],
-  ['experience','Experience',data.jobs.map(([date,company,role,text])=>`<details><summary><span class="date">${date}</span><strong>${company}</strong><span>${role}</span></summary><p>${text}</p></details>`).join('\n')],
+  ['about','About',data.aboutSection],
+  ['experience','Experience',data.experience],
   ['projects','Projects',data.projects.filter(([,title])=>title).map(([,title,text])=>`<h3>${title}</h3><p>${text}</p>`).join('\n')],
   ['skills','Skills',data.skills.map(([group,...skills])=>`<p><b>${group}</b> · ${skills.join(', ')}</p>`).join('\n')],
   ['interests','Interests',`<p>${data.interests.join(' · ')}</p>`],
