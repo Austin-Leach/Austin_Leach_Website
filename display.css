@@ -116,23 +116,13 @@ li:before{content:'';display:block;width:1px;height:18px;margin:0 auto 8px;backg
 #contact .actions{margin:0;justify-content:center}
 #contact .actions a{border:0;width:clamp(140px,13vw,180px)}
 @media(min-width:981px){
-:root{
-  --reading:clamp(19px,1.45vw,22px);
-  --label:clamp(17px,1.25vw,20px);
-  --metadata:clamp(15px,1.1vw,18px)
-}
-body,.bio p{font-size:var(--reading)}
-nav,.actions a,.school{font-size:var(--label)}
-.actions a{gap:16px;padding:0 20px;min-height:56px}
-#contact .actions a{width:clamp(148px,13vw,200px);padding-inline:10px;gap:12px}
-h2{font-size:clamp(52px,5.2vw,80px)}
-.bio h3{font-size:clamp(30px,2.75vw,52px)}
-.degrees strong{font-size:var(--reading)}
-.date,.degrees .date,.study{font-size:var(--metadata)}
-.tenure,.job-copy h3{font-size:clamp(21px,1.7vw,28px)}
-summary strong,.job strong{font-size:clamp(26px,2.55vw,40px)}
-.bus h3{font-size:clamp(26px,2.2vw,36px)}
-.bus li{font-size:var(--reading)}
+nav{font-size:16px}
+#statement{font-size:20px}
+.bio p{font-size:clamp(20px,1.18vw,24px)}
+summary,.job{font-size:19px}
+details p{font-size:clamp(19px,1.15vw,21px)}
+.bus li{font-size:18px}
+#contact .actions a{font-size:17px;padding-inline:14px;gap:14px}
 }
 @media(max-width:520px){
 #contact .actions{gap:6px}

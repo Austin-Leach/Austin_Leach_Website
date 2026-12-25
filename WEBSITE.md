@@ -6,7 +6,7 @@ No build or dependency installation is needed.
 
 ## Editing
 
-Update the profile in [content.js](content.js). After changes, run `node refresh-fallback.mjs` to sync the plain HTML version in [index.html](index.html). This uses Node built-ins only.
+Update the profile in [content.js](content.js). After CSS or JavaScript changes, run `node refresh-fallback.mjs` or `node publish.mjs` and commit the refreshed [index.html](index.html). Both commands regenerate the plain HTML and automatically version each stylesheet and script URL by file content. GitHub Pages serves the committed HTML directly.
 The copy is trusted HTML. Review the email address and original résumé PDF before publishing.
 
 ## Pacific link
