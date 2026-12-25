@@ -1,4 +1,4 @@
-// Edit these trusted local strings to update the page. Empty project titles show “to add”.
+// Edit these trusted local strings to update the page.
 const profile = {
   statement: 'My background spans F-15 mission systems integration, space systems, program execution, and aerospace manufacturing.',
   about: 'I’m interested in a little bit of everything.',
@@ -12,10 +12,26 @@ const profile = {
   resume: 'assets/Resume_Austin_Leach_260902.pdf',
   contacts: [['Email','ada.leach@gmail.com','mailto:ada.leach@gmail.com'],['LinkedIn','adaleach','https://www.linkedin.com/in/adaleach/'],['GitHub','Austin-Leach','https://github.com/Austin-Leach']],
   jobs: [
-    ['Jan 2027 – Present','L3Harris','Senior Specialist, Systems Engineer','I help develop and evaluate image and video processing algorithms for space-based infrared sensors. I also help integrate the hardware and software and test whether the system meets its performance requirements.'],
-    ['Jun 2024 – Jan 2027','Boeing','F-15 Mission Systems Integration Engineer','I design and test weapon integration for the Common Flexible Weapon Interface at Boeing Defense, Space & Security. I work with pilots and program teams to define capabilities. I also wrote onboarding guides and mentor incoming engineers.'],
-    ['Jun 2021 – May 2024','Lockheed Martin','Program Planner / Production Operations Lead','I connected the master schedule to the program plan, supported monthly earned value reviews and recommended changes to staffing and sequencing. In August 2022, I moved into production operations for Next Generation Interceptor, leading work on booster structures, flight cables and electrical ground support equipment. I managed cost and schedule and maintained build authorization for more than 300 part numbers.'],
-    ['Feb 2019 – Apr 2021','Heizer Aerospace','Project Engineer / Program Manager','I managed a $17 million C-130 contract and helped negotiate four more years of support. I also coordinated engineering reviews, quotes and purchase orders for eight to ten customers.']
+    ['Jan 2027 – Present','L3Harris','Senior Specialist, Systems Engineer','I recently accepted a position as a Systems Engineer at L3Harris in Fort Wayne, Indiana, where I’ll support the development of space-based remote sensing systems for missile warning and missile defense missions.'],
+    ['Jun 2024 – Jan 2027','Boeing','F-15 Mission Systems Integration Engineer',[
+      'At Boeing, I worked to develop and integrate new capabilities into the F-15’s mission computer, from initial capability definition through software development, integration, testing, and eventual fielding. My primary focus was weapons integration, specifically how the F-15’s mission computer interfaced with and supported various weapon systems. I also contributed to the redesign of the HSI/ADI display.',
+      'I had the opportunity to work directly with F-15 test pilots, United States Air Force personnel, and senior leadership to understand customer needs and translate them into software requirements. I then worked alongside the software engineers on my team to implement those requirements.',
+      'Once the software was integrated, I worked with our test engineers during internal lab testing to walk through how each capability should function, monitor regression testing, investigate discrepancies, work through problem reports, and communicate issues back to our software engineers.',
+      'I also served as the onboarding lead for the F-15 Mission Systems team, developing onboarding materials and defining the training process for new engineers. I helped them become familiar with the aircraft’s functionality, understand their roles within the program, and build connections with the broader engineering team.'
+    ]],
+    ['Jun 2021 – May 2024','Lockheed Martin','Integrated Program Planner / Production Operations Lead',[
+      { heading: 'Integrated Program Planner' },
+      "At Lockheed Martin, I started as an Integrated Program Planner supporting the Software Integrated Product Team on the Next Generation Interceptor (NGI) program. I was fortunate enough to join near the beginning of an entirely new program and had a hand in developing the software team’s portion of the Integrated Master Schedule.",
+      'As a planner, I appreciated getting to see the program as a whole. I worked closely with control account managers, senior engineers, and program leadership to break down the work into control accounts and work packages, understand how that work was funded and scheduled, and track the interdependencies between teams. I regularly presented schedule updates to senior management and gained firsthand experience with the financial and business side of running a program of that size.',
+      { heading: 'Production Operations Lead' },
+      'I then became a Production Operations Lead for the NGI program at Lockheed Martin’s in-house manufacturing facilities. I was responsible for cost, schedule, and technical execution across three areas: mechanical booster structures, flight cables, and electrical ground support equipment. I served as the link between the NGI program and our manufacturing facilities, advocating for both sides and balancing program expectations with the realities of manufacturing. I led a cross-functional team that included a control account manager, design, manufacturing, and quality engineers, as well as program and manufacturing schedulers.',
+      'I worked to ensure funding was in place and engineering was released in time for our manufacturing teams to procure materials, machine and process parts, and complete assembly of ground test units and flight-ready units in time to meet key program milestones.'
+    ]],
+    ['Feb 2019 – Apr 2021','Heizer Aerospace','Project Engineer / Program Manager',[
+      'Heizer Aerospace was my first job out of college. I started as a project engineer and eventually worked my way up to program manager, managing accounts for eight to ten customers at a time. I worked with leadership to pursue new business and followed parts through every stage of manufacturing, from receiving the initial purchase order and ordering material to engineering release, machining, outside processing, quality inspection, and final delivery.',
+      'Working for a smaller aerospace company meant I got to wear a lot of different hats. Most days, I was on the shop floor figuring out how we were going to get parts out the door. Sometimes, getting parts out the door meant literally taking them there myself, whether that was to an outside processor or the post office.',
+      'It was a great introduction to the aerospace industry, and my favorite part of the job was being on the shop floor with the people I worked with.'
+    ]]
   ],
   jobImages: {
     L3Harris: [
@@ -39,21 +55,11 @@ const profile = {
     ['May 2025','M.S. in Space Systems','Florida Institute of Technology'],
     ['Dec 2018','B.S. in Aerospace Engineering','Embry-Riddle Aeronautical University','Study abroad in Dubai, United Arab Emirates · Winter 2017']
   ],
-  projects: [
-    ['Airfoil','C-130 program','I managed the manufacturing contract and worked with our leadership team on the follow-on award. The extension covered four more years of support.'],
-    ['Systems engineering V','F-15 integration','I work with pilots and engineers to define mission system capabilities, then test how the integrated systems perform.'],
-    ['Commit graph','Personal website','I’m building this site as a place to share my work and try ideas. I drew the Pacific globe, aircraft and satellite links on a canvas using Natural Earth coastline data.'],
-    ['Step response','',''],
-    ['Feedback loop','',''],
-    ['Chip','',''],
-    ['Stacked plates','Next Generation Interceptor','I coordinated manufacturing readiness ahead of design reviews and briefed the Missile Defense Agency on our progress toward manufacturing readiness level 6.']
-  ],
   skills: [
-    ['Engineering','Systems integration','Requirements','MBSE','MATLAB / Simulink','DOORS'],
-    ['Operations','Program planning','Production','Earned value','Agile','MS Project'],
-    ['Familiar tools','Python','JavaScript','C++','CATIA V5','STK','FreeFlyer']
-  ],
-  interests: ['Aerospace and defense technology','Travel','Adventures with friends','Family','Self-improvement','Anime']
+    ['Engineering','Systems integration','Requirements development','Weapons integration','Software development'],
+    ['Operations','Program planning','Production operations','Earned value management','Technical coordination','Agile Methodology'],
+    ['Tools','MATLAB / Simulink','DOORS','MS Project','Jira','Python','C++']
+  ]
 }
 
 function aboutHTML(){
@@ -62,7 +68,7 @@ function aboutHTML(){
   ).join('')
   return `<div class="bio"><div class="intro-text"><h3>${profile.about}</h3>${profile.bio.map(p=>`<p>${p}</p>`).join('')}</div>
 <section id="education" class="degrees" aria-label="Education">${degrees}</section></div>
-<figure><img loading="lazy" src="${profile.photo}" alt="Portrait of Austin Leach"></figure>`
+<figure><img width="1122" height="1402" loading="lazy" src="${profile.photo}" alt="Portrait of Austin Leach"></figure>`
 }
 
 function jobImage([name,width,height,alt,position],slot){
@@ -76,10 +82,38 @@ function experienceHTML(today = new Date()){
     const heading = `<span class="date">${date}</span><strong>${company}</strong>${title ? '<span>'+title+'</span>' : ''}`
     if(!body)return `<div class="job">${heading}</div>`
     const photos = profile.jobImages[company]
-    const description = photos
-      ? `<div class="job-story">${jobImage(photos[0],'lead')}<p>${body}</p>${jobImage(photos[1],'detail')}</div>`
+    const copy = Array.isArray(body)
+      ? `<div class="job-copy">${body.map(item=>item.heading ? `<h3>${item.heading}</h3>` : `<p>${item}</p>`).join('')}</div>`
       : `<p>${body}</p>`
-    return `<details><summary>${heading}</summary>${description}</details>`
+    const description = photos
+      ? `<div class="job-story story-${photos[0][0]}">${jobImage(photos[0],'lead')}${copy}${jobImage(photos[1],'detail')}</div>`
+      : copy
+    return `<details><summary>${heading}<span class="toggle" aria-hidden="true"></span></summary>${description}</details>`
   })
   return `<p class="tenure">${years} years in the aerospace industry</p>` + jobs.join('\n')
+}
+
+function newTabLink(label,url,style=''){
+  return `<a${style ? ` class="${style}"` : ''} href="${url}" target="_blank" rel="noopener">${label}<span class="sr-only"> (opens in a new tab)</span><span aria-hidden="true">↗</span></a>`
+}
+
+function resumeHTML(){
+  return newTabLink('View résumé',profile.resume,'solid') + `<a href="${profile.resume}" download>Download PDF <span aria-hidden="true">↓</span></a>`
+}
+
+function pageSections(){
+  const buttons = profile.contacts.map(([label,text,url])=>url.startsWith('mailto:')
+    ? `<a href="${url}" aria-label="${label} Austin Leach at ${text}">${label}<span aria-hidden="true">↗</span></a>`
+    : newTabLink(label,url)).join('')
+  return [
+    ['about','About',aboutHTML()],
+    ['experience','Experience',experienceHTML()],
+    ['skills','Skills',profile.skills.map(([group,...skills])=>`<div class="bus"><h3>${group}</h3><ul>${skills.map(skill=>`<li>${skill}</li>`).join('')}</ul></div>`).join('')],
+    ['contact','Contact',`<div class="actions">${buttons}</div>`]
+  ]
+}
+
+function sectionHTML([id,title,html]){
+  const heading = id === 'contact' ? '' : `<h2>${title}</h2>`
+  return `<section id="${id}" class="block" aria-label="${title}" tabindex="-1">${heading}<div class="body">${html}</div></section>`
 }

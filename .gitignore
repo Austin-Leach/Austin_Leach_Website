@@ -137,3 +137,26 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local design studies and test fonts
+/assets/about-layouts.html
+/assets/archivo-LICENSE.txt
+/assets/archivo.woff2
+/assets/barlow-condensed-LICENSE.txt
+/assets/barlow-condensed.woff2
+/assets/earth-studies.html
+/assets/flight.html
+/assets/formation.html
+/assets/formation.js
+/assets/horizon.html
+/assets/ibm-plex-serif-LICENSE.txt
+/assets/ibm-plex-serif.woff2
+/assets/manrope-LICENSE.txt
+/assets/manrope.woff2
+/assets/oswald-LICENSE.txt
+/assets/oswald.woff2
+/assets/rajdhani-LICENSE.txt
+/assets/rajdhani.woff2
+/assets/sora-LICENSE.txt
+/assets/sora.woff2
+/assets/type.html

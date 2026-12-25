@@ -6,14 +6,17 @@ No build or dependency installation is needed.
 
 ## Editing
 
-Update the profile in [content.js](content.js). After changes, run `node refresh-fallback.mjs` to sync the plain HTML version in [index.html](index.html). This uses Node built-ins only. Empty project titles and descriptions show “to add”.
-The seven project slots use illustrations in matching order in [display.js](display.js).
+Update the profile in [content.js](content.js). After changes, run `node refresh-fallback.mjs` to sync the plain HTML version in [index.html](index.html). This uses Node built-ins only.
 The copy is trusted HTML. Review the email address and original résumé PDF before publishing.
 
 ## Pacific link
 
-[orbit.js](orbit.js) draws the stationary Pacific globe, satellite, ships and F-15 formation from concept 21. The canvas is drawn once at 1320 × 1400. The inline SVG guides in index.html use the same 660 × 700 coordinate system and remain visible while the globe loads. The static fallback is [pacific.png](assets/pacific.png), captured from the canvas. Refresh it if the artwork changes. The site serves [austin-portrait.jpg](assets/austin-portrait.jpg) and retains the original PNG as the source.
+[orbit.js](orbit.js) draws the stationary Pacific globe, satellite, ships and F-15 formation from concept 21. The canvas is drawn once at 1320 × 1400. The inline SVG guides in index.html use the same 660 × 700 coordinate system and remain visible while the globe loads. The static fallback is [pacific.webp](assets/pacific.webp), captured from the canvas. Refresh it and the [sharing card](assets/austin-leach-share.png) if the artwork changes. The site serves [austin-portrait.jpg](assets/austin-portrait.jpg) and retains the original PNG as the source.
 
 [Land geometry](assets/land.json) contains sorted longitude crossings every half degree from 89.75° S to 89.75° N.
 Derived from public domain [Natural Earth 1:110m land](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/).
 Space Grotesk, Inter and IBM Plex Mono are Latin WOFF2 files from Fontsource. Their OFL licenses are in assets.
+
+## Publishing
+
+GitHub Pages builds the main branch from the root. [_config.yml](_config.yml) excludes local studies, unused originals and legacy pages from the served site. These exclusions do not remove files from public Git history. Run `node publish.mjs` to generate a standalone copy in `dist/` for another static host. This only writes local files. Update the canonical and Open Graph URLs if the site moves.
