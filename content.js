@@ -58,7 +58,7 @@ const profile = {
   skills: [
     ['Engineering','Systems integration','Requirements development','Weapons integration','Software development'],
     ['Operations','Program planning','Production operations','Earned value management','Technical coordination','Agile Methodology'],
-    ['Tools','MATLAB / Simulink','DOORS','MS Project','Jira','Python','C++']
+    ['Tools','MATLAB','DOORS','MS Project','Jira','Python','C++']
   ]
 }
 
