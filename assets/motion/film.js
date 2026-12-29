@@ -892,15 +892,17 @@ async function playPhone(forward){
       veil.before(phoneCanvas)
     }
     const v=phoneCanvas
-    v.style.width=innerWidth+'px';v.style.height=innerHeight+'px'
+    const vp=phoneMotion.viewportMetrics()
+    v.style.left=vp.left+'px';v.style.top=vp.top+'px'
+    v.style.width=vp.w+'px';v.style.height=vp.h+'px'
     root.classList.add('filming')
     body.classList.add('switching');body.classList.remove('personal')
     stage.inert=nav.inert=true
     personal.hidden=false
     HERO.measurePhoneGuides()
     const draw=phoneMotion.create(data,forward,v,wordmark.getBoundingClientRect(),orbit,intro)
-    v.hidden=false;v.style.opacity=1
-    let last=0,lastAlpha,lastMood
+    v.hidden=!!draw.ownsAll;v.style.opacity=1
+    let last=0,lastAlpha,lastMood,lastCopy,lastAct,orbitHidden=false
     function update(now){
       if(run!==mine)return
       const dt=last?Math.min(.06,(now-last)/1000):0
@@ -908,7 +910,9 @@ async function playPhone(forward){
       mine.time+=dt
       const s=mine.time,t=forward?s+.4:Math.max(.8,.8+(s-3.36)*1.85)
       if(s>=(forward?6.6:6.2))return rest()
-      const alpha=forward?ss(6.42,6.94,t):1-ss(.04,.24,s)
+      // On forward, phone-motion crossfades to the exact resting logo inside the canvas (t=6.48..6.84),
+      // so keep #personal hidden underneath until the canvas is already 100% opaque and pixel-matched.
+      const alpha=forward?(t>=6.84?1:0):1-ss(.04,.24,s)
       if(alpha!==lastAlpha){
         personal.hidden=alpha===0
         personal.style.opacity=alpha
@@ -920,12 +924,34 @@ async function playPhone(forward){
       const phase=forward?(t<.75?-1:t>=1.1&&t<2.75?-2:t>=3.9?-3:t)
         :(t<1.3?-1:t>=2.55&&t<4.9?-2:t>=5.4?-3:t)
       if(phase!==lastMood){mood(forward?'fwd':'wind',t);lastMood=phase}
-      if(!mine.done&&(forward||t>.8||!mine.init)){
-        mine.init=true
-        showLayers(t,forward,true)
-        mine.done=forward?t>=2.85:t>=5.4
+      const hideOrbit=draw.ownsAll&&(forward?t>.50:t<5.4)
+      const usingGpu=draw(forward?t:s,t)
+      if(usingGpu&&draw.ownsAll){
+        if(!v.hidden)v.hidden=true
+        if(hideOrbit&&!orbitHidden){orbit.style.visibility='hidden';orbitHidden=true}
+        else if(!hideOrbit&&orbitHidden){orbit.style.visibility='';orbitHidden=false}
+        if(!mine.done&&(forward||t>.8||!mine.init)){
+          mine.init=true
+          HERO.showLayers(t,forward,true,hideOrbit)
+          const ca=forward?'1':ss(3.84,4.42,t),aa=forward?'1':ss(4.03,4.49,t)
+          if(ca!==lastCopy){intro.style.setProperty('--copy-arrival',ca);lastCopy=ca}
+          if(aa!==lastAct){intro.style.setProperty('--actions-arrival',aa);lastAct=aa}
+          mine.done=forward?t>=2.85:t>=5.4
+        }
+      }else{
+        if(v.hidden)v.hidden=false
+        const keepOrbitHidden=orbitHidden&&forward&&(mine.done||t>=2.85)
+        const syncOrbit=orbitHidden&&!keepOrbitHidden
+        if((!mine.done&&(forward||t>.8||!mine.init))||syncOrbit){
+          mine.init=true
+          HERO.showLayers(t,forward,true)
+          const ca=forward?'1':ss(3.84,4.42,t),aa=forward?'1':ss(4.03,4.49,t)
+          if(ca!==lastCopy){intro.style.setProperty('--copy-arrival',ca);lastCopy=ca}
+          if(aa!==lastAct){intro.style.setProperty('--actions-arrival',aa);lastAct=aa}
+          mine.done=forward?t>=2.85:t>=5.4
+        }
+        if(orbitHidden&&!keepOrbitHidden){orbit.style.visibility='';orbitHidden=false}
       }
-      draw(forward?t:s)
       raf=requestAnimationFrame(advance)
     }
     function advance(now){
@@ -938,7 +964,19 @@ const whyRecorded=()=>force==='video'?'requested':!gl?'no WebGL 2':compact()?'wi
 const canLive=()=>!whyRecorded()
 function warm(){
   if(!allowed()){root.dataset.film='reduced';return}
-  if(portraitPhone()){HERO.preparePhone();phoneMotion.warm().catch(console.warn);root.dataset.film='portrait';return}
+  if(portraitPhone()){
+    HERO.preparePhone()
+    Promise.all([phoneMotion.warm(),document.fonts.ready]).then(([data])=>{
+      // Compute the same resting transform without unhiding the personal page.
+      for(const forward of [true,false])(window.requestIdleCallback||setTimeout)(()=>{
+        if(run||life||scrollY||!portraitPhone())return
+        const f=spot(),k=LOGO.scale*f.s
+        const rect={left:f.x+LOGO.x*f.s,top:f.y+LOGO.y*f.s-.21*k,width:1546*k,height:768*k*1.001}
+        phoneMotion.layout(data,forward,rect,orbit,intro)
+      })
+    }).catch(console.warn)
+    root.dataset.film='portrait';return
+  }
   if(phoneOnly){root.dataset.film='landscape';return}
   const spare=()=>{
     tape('fwd');tape('wind');root.dataset.film='recorded'
@@ -985,7 +1023,9 @@ playBtn.onclick=async()=>{ // go back to where the switch began, then play it
 const loop=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
 function rest(target=life,keepDeck=false){
   if(run?.phone){
+    phoneMotion.hide()
     if(phoneCanvas)phoneCanvas.hidden=true
+    orbit.style.visibility=''
     personal.style.opacity=''
     placeMark()
   }
@@ -1159,7 +1199,11 @@ placeMark();rest(false)
 
 let timer
 addEventListener('resize',()=>{
-  if(run?.phone&&portraitPhone()&&innerWidth===run.width)return
+  if(run?.phone&&portraitPhone()&&innerWidth===run.width){
+    HERO.measurePhoneGuides()
+    placeMark()
+    return
+  }
   if(run&&!run.tape&&!run.rec)rest()
   if(run)run.anchor=null
   placeMark();stale=true;job++;late=false

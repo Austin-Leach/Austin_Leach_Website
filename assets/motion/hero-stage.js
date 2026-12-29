@@ -163,16 +163,28 @@ function drawGap(ctx,t,forward,phone){
   if(phone){
     // Only the few ring pixels under the satellite need this extra composite.
     const [x,y,w,h]=gap.box,X=x*2,Y=y*2,bw=w*2,bh=h*2
-    mg.putImageData(maskPix,0,0,x,y,w,h)
-    sg.save()
-    sg.beginPath();sg.rect(X,Y,bw,bh);sg.clip()
-    sg.clearRect(X,Y,bw,bh)
-    sg.drawImage(ORBIT.ringGap,X,Y,bw,bh,X,Y,bw,bh)
-    sg.globalCompositeOperation='destination-in'
-    sg.imageSmoothingEnabled=false
-    sg.drawImage(mask,x,y,w,h,X,Y,bw,bh)
-    sg.restore()
-    ctx.drawImage(scratch,X,Y,bw,bh,X,Y,bw,bh)
+    const buf=gap.buf||(gap.buf=phoneMaskCtx().createImageData(w,h))
+    const gd=buf.data
+    gd.fill(0)
+    any=false
+    for(let j=0;j<gap.cells.length;j++){
+      const idx=gap.cells[j]>>2,gx=(idx%CW)-x,gy=(idx/CW|0)-y
+      const sat=satelliteAlpha(t,forward)
+      const a=Math.round(255*shown(gap.ring[j][key],.12)*(1-sat))
+      if(a){gd[(gy*w+gx)*4+3]=a;any=true}
+    }
+    if(!any)return
+    const pm=phoneMaskCtx(),ps=phoneScratchCtx()
+    pm.putImageData(buf,0,0)
+    ps.save()
+    ps.beginPath();ps.rect(X,Y,bw,bh);ps.clip()
+    ps.clearRect(X,Y,bw,bh)
+    ps.drawImage(ORBIT.ringGap,X,Y,bw,bh,X,Y,bw,bh)
+    ps.globalCompositeOperation='destination-in'
+    ps.imageSmoothingEnabled=false
+    ps.drawImage(pm.canvas,0,0,w,h,X,Y,bw,bh)
+    ps.restore()
+    ctx.drawImage(ps.canvas,X,Y,bw,bh,X,Y,bw,bh)
     return
   }
   mg.putImageData(maskPix,0,0)
@@ -220,9 +232,84 @@ function discMap(clock,offsets){
   }
   return map
 }
+// Keep full-size source coordinates, but composite just the occupied
+// rectangle. The one-cell margin preserves linear filtering at the rim.
+function phoneBounds(hold){
+  const clock=clocks.get(hold)
+  if(clock.box)return clock.box
+  let x=CW,y=CH,right=0,bottom=0
+  for(const offset of clock.offsets){
+    const i=offset>>2,u=i%CW,v=i/CW|0
+    x=Math.min(x,u);y=Math.min(y,v)
+    right=Math.max(right,u);bottom=Math.max(bottom,v)
+  }
+  x=Math.max(0,x-1);y=Math.max(0,y-1)
+  return clock.box=[x,y,Math.min(CW,right+2)-x,Math.min(CH,bottom+2)-y]
+}
+// Phone 2D fallback keeps cropped buffers per layer on GPU-backed canvases
+// (willReadFrequently forces slow CPU destination-in compositing) to cut uploads and fills.
+let pMask,pScratch,starCells
+function phoneMaskCtx(){
+  if(!pMask){
+    const c=document.createElement('canvas');c.width=CW;c.height=CH
+    pMask=c.getContext('2d')
+  }
+  return pMask
+}
+function phoneScratchCtx(){
+  if(!pScratch){
+    const c=document.createElement('canvas');c.width=W;c.height=H
+    pScratch=c.getContext('2d')
+  }
+  return pScratch
+}
+function cropClock(hold){
+  const clock=clocks.get(hold)
+  if(clock.local)return clock.local
+  const [bx,by,bw,bh]=phoneBounds(hold)
+  const n=clock.offsets.length,local=new Uint32Array(n)
+  for(let j=0;j<n;j++){
+    const i=clock.offsets[j]>>2
+    local[j]=(((i/CW|0)-by)*bw+((i%CW)-bx))*4+3
+  }
+  return clock.local={local,buf:phoneMaskCtx().createImageData(bw,bh),bw,bh}
+}
+function cropDiscMap(hold,clock){
+  if(clock.cropMap)return clock.cropMap
+  const [bx,by,bw,bh]=phoneBounds(hold),offsets=clocks.get(hold).offsets
+  const full=discMap(clock,offsets),map=new Uint16Array(bw*bh)
+  for(let y=0;y<bh;y++)map.set(full.subarray((by+y)*CW+bx,(by+y)*CW+bx+bw),y*bw)
+  return clock.cropMap={map,buf:phoneMaskCtx().createImageData(bw,bh),bw,bh,lastAlpha:new Uint8Array(bins+2),dirty:true}
+}
 function preparePhone(){
+  for(const name of ['disc','land','stars','rings','links'])phoneBounds(occ[name])
   const {out,back,offsets}=clocks.get(occ.disc)
   discMap(out,offsets);discMap(back,offsets)
+  cropDiscMap(occ.disc,out);cropDiscMap(occ.disc,back)
+  for(const name of ['land','rings','links'])cropClock(occ[name])
+  if(!starCells){
+    const sc=clocks.get(occ.stars)
+    starCells={x:new Uint16Array(sc.offsets.length),y:new Uint16Array(sc.offsets.length),out:sc.out.values,back:sc.back.values}
+    for(let j=0;j<sc.offsets.length;j++){
+      const i=sc.offsets[j]>>2
+      starCells.x[j]=(i%CW)*2;starCells.y[j]=(i/CW|0)*2
+    }
+  }
+}
+function drawPhoneStars(ctx,t,forward){
+  const {out,back}=clocks.get(occ.stars)
+  const {values,first,last,duration}=forward?out:back
+  if(forward?t<=first:t>=last){ctx.drawImage(ORBIT.layers.stars,0,0);return}
+  if(forward?t>=last:t<=first)return
+  const xs=starCells.x,ys=starCells.y,layer=ORBIT.layers.stars
+  for(let j=0;j<values.length;j++){
+    const u=clamp((t-values[j])/duration),a=u*u*(3-2*u)
+    const alpha=forward?1-a:a
+    if(alpha<=.002)continue
+    ctx.globalAlpha=alpha
+    ctx.drawImage(layer,xs[j],ys[j],2,2,xs[j],ys[j],2,2)
+  }
+  ctx.globalAlpha=1
 }
 function phoneDisc(clock,offsets,t,forward){
   const alpha=discAlpha,map=discMap(clock,offsets),step=(clock.last-clock.first)/bins
@@ -233,13 +320,53 @@ function phoneDisc(clock,offsets,t,forward){
   const d=maskPix.data
   for(let i=0;i<map.length;i++)d[4*i+3]=alpha[map[i]]
 }
-function drawMasked(layer,hold,id,t,forward,phone=false){
+function drawMasked(layer,hold,id,t,forward,phone=false,target=null){
   const {offsets,out,back}=clocks.get(hold)
-  const {values,first,last,duration}=forward?out:back
+  const clock=forward?out:back
+  const {values,first,last,duration}=clock
   if(forward?t<=first:t>=last)return layer
   if(forward?t>=last:t<=first)return empty
+  if(phone&&target){
+    const [x,y,w,h]=phoneBounds(hold),X=x*2,Y=y*2,width=w*2,height=h*2
+    const pm=phoneMaskCtx(),ps=phoneScratchCtx()
+    if(id===DISC){
+      const cm=cropDiscMap(hold,clock),alpha=discAlpha,lastA=cm.lastAlpha
+      const step=(clock.last-clock.first)/bins
+      let changed=cm.dirty
+      for(let j=1;j<alpha.length;j++){
+        const u=clamp((t-clock.first-(j-1)*step)/clock.duration),a=u*u*(3-2*u)
+        const v=Math.round((forward?1-a:a)*255)
+        alpha[j]=v
+        if(v!==lastA[j])changed=true
+      }
+      if(changed){
+        lastA.set(alpha);cm.dirty=false
+        const d=cm.buf.data,m=cm.map
+        for(let i=0;i<m.length;i++)d[4*i+3]=alpha[m[i]]
+      }
+      pm.putImageData(cm.buf,0,0)
+    }else{
+      const cl=cropClock(hold),d=cl.buf.data,local=cl.local
+      d.fill(0)
+      for(let j=0;j<values.length;j++){
+        const u=clamp((t-values[j])/duration),a=u*u*(3-2*u)
+        d[local[j]]=Math.round((forward?1-a:a)*255)
+      }
+      pm.putImageData(cl.buf,0,0)
+    }
+    ps.save()
+    ps.beginPath();ps.rect(X,Y,width,height);ps.clip()
+    ps.clearRect(X,Y,width,height)
+    ps.drawImage(layer,X,Y,width,height,X,Y,width,height)
+    ps.globalCompositeOperation='destination-in'
+    ps.imageSmoothingEnabled=id===0
+    ps.drawImage(pm.canvas,0,0,w,h,X,Y,width,height)
+    ps.restore()
+    target.drawImage(ps.canvas,X,Y,width,height,X,Y,width,height)
+    return empty
+  }
   const d=maskPix.data
-  if(phone&&id===DISC)phoneDisc(forward?out:back,offsets,t,forward)
+  if(phone&&id===DISC)phoneDisc(clock,offsets,t,forward)
   else {
     d.fill(0)
     for(let j=0;j<offsets.length;j++){
@@ -264,9 +391,13 @@ let phoneGuides
 function measurePhoneGuides(){
   if(guides)phoneGuides={box:orbit.getBoundingClientRect(),gbox:guides.getBoundingClientRect()}
 }
+let lastBelow=null,lastGuide=null,lastIntro=null,lastGrid=null,phoneCleared=false
+function clearPhoneDomCache(){lastBelow=lastGuide=lastIntro=lastGrid=null;phoneCleared=false}
 function wipeGuides(t,forward,phone){
   if(!guides)return
   const p=guideProgress(t,forward)
+  if(phone&&p===lastGuide)return
+  if(phone)lastGuide=p
   if(p<=0){guides.style.opacity=0;guides.style.webkitMaskImage=guides.style.maskImage='none';return}
   if(p>=1){guides.style.opacity='';guides.style.webkitMaskImage=guides.style.maskImage='';return}
   const {box,gbox}=phone&&phoneGuides||{box:orbit.getBoundingClientRect(),gbox:guides.getBoundingClientRect()}
@@ -281,8 +412,10 @@ function wipeGuides(t,forward,phone){
   guides.style.opacity=1
   guides.style.webkitMaskImage=guides.style.maskImage=image
 }
-function wipeIntro(t,forward){
+function wipeIntro(t,forward,phone){
   const progress=forward?1-ss(.94,1.65,t):ss(3.12,4.34,t)
+  if(phone&&progress===lastIntro)return
+  if(phone)lastIntro=progress
   if(progress>=1){intro.style.opacity=intro.style.maskImage=intro.style.webkitMaskImage='';return}
   if(progress<=0){intro.style.opacity=0;intro.style.maskImage=intro.style.webkitMaskImage='';return}
   intro.style.opacity=forward?1:progress
@@ -290,11 +423,14 @@ function wipeIntro(t,forward){
   const image='linear-gradient('+(forward?'to bottom':'to right')+',#000 '+(edge-20)+'%,transparent '+(edge+20)+'%)'
   intro.style.webkitMaskImage=intro.style.maskImage=image
 }
-function wipeGrid(t,forward){
+function wipeGrid(t,forward,phone){
   const g=forward?1-ss(1.55,2.25,t):ss(2.05,3.15,t)
+  if(phone&&g===lastGrid)return
+  if(phone)lastGrid=g
   stage.style.setProperty('--grid',String(g))
 }
 function restPose(){
+  clearPhoneDomCache()
   for(const section of below)section.style.opacity=''
   intro.style.opacity=intro.style.maskImage=intro.style.webkitMaskImage=''
   if(guides){guides.style.opacity='';guides.style.webkitMaskImage=guides.style.maskImage=''}
@@ -332,13 +468,14 @@ function phoneCraft(ctx,t,forward){
     ctx.restore()
   })
 }
-function showLayers(t,forward,phone=false){
+function showLayers(t,forward,phone=false,domOnly=false){
   build()
   const landed=!forward&&t>=TIMES.headerDone
   const intact=forward&&t<=.50
   // Leave the resting bitmap untouched until the first link grain starts, so the click cannot re-rasterize it.
   if(intact){
     if(masked)return restPose() // running backwards: finish the last masked grains
+    clearPhoneDomCache()
     for(const section of below)section.style.opacity=''
     intro.style.opacity=intro.style.maskImage=intro.style.webkitMaskImage=''
     if(guides){guides.style.opacity='';guides.style.webkitMaskImage=guides.style.maskImage=''}
@@ -347,24 +484,43 @@ function showLayers(t,forward,phone=false){
   }
   if(landed){restPose();return}
   masked=true
-  for(const section of below)section.style.opacity=forward?1-ss(.48,1.05,t):ss(4.55,TIMES.headerDone,t)
-  wipeIntro(t,forward)
+  const bOp=forward?1-ss(.48,1.05,t):ss(4.55,TIMES.headerDone,t)
+  if(!phone||bOp!==lastBelow){
+    if(phone)lastBelow=bOp
+    for(const section of below)section.style.opacity=bOp
+  }
+  wipeIntro(t,forward,phone)
   wipeGuides(t,forward,phone)
-  wipeGrid(t,forward)
+  wipeGrid(t,forward,phone)
+  if(phone&&domOnly)return
+  if(phone&&!forward&&t<1.75){
+    if(!phoneCleared){
+      const ctx=orbit.getContext('2d',{willReadFrequently:true})
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H)
+      phoneCleared=true
+    }
+    return
+  }
+  phoneCleared=false
   const ctx=orbit.getContext('2d',{willReadFrequently:true})
   ctx.setTransform(1,0,0,1,0,0)
   ctx.globalAlpha=1
   ctx.globalCompositeOperation='source-over'
   ctx.clearRect(0,0,W,H)
-  ctx.drawImage(drawMasked(ORBIT.layers.stars,occ.stars,STAR,t,forward),0,0)
-  ctx.drawImage(drawMasked(ORBIT.layers.disc,occ.disc,DISC,t,forward,phone),0,0)
-  ctx.drawImage(drawMasked(ORBIT.layers.land,occ.land,LAND,t,forward),0,0)
-  ctx.drawImage(drawMasked(ORBIT.layers.rings,occ.rings,0,t,forward),0,0)
+  function composite(name,id){
+    if(phone&&name==='stars'){drawPhoneStars(ctx,t,forward);return}
+    const layer=drawMasked(ORBIT.layers[name],occ[name],id,t,forward,phone,ctx)
+    if(layer!==empty)ctx.drawImage(layer,0,0)
+  }
+  composite('stars',STAR)
+  composite('disc',DISC)
+  composite('land',LAND)
+  composite('rings',0)
   drawGap(ctx,t,forward,phone)
   if(phone&&forward){
-    ctx.globalAlpha=1-ss(.5,.72,t)
-    ctx.drawImage(ORBIT.layers.links,0,0);ctx.globalAlpha=1
-  }else ctx.drawImage(drawMasked(ORBIT.layers.links,occ.links,0,t,forward),0,0)
+    const a=1-ss(.5,.72,t)
+    if(a>0){ctx.globalAlpha=a;ctx.drawImage(ORBIT.layers.links,0,0);ctx.globalAlpha=1}
+  }else composite('links',0)
   if(phone)return phoneCraft(ctx,t,forward)
   ctx.drawImage(drawMasked(ORBIT.layers.ships,occ.ships,SHIP,t,forward),0,0)
   ctx.drawImage(drawMasked(ORBIT.layers.satellite,occ.satellite,SAT,t,forward),0,0)
@@ -372,6 +528,11 @@ function showLayers(t,forward,phone=false){
 }
 
 function resetLayers(){restPose()}
+
+function phoneData(){
+  build();preparePhone()
+  return {clocks,occ,gap,phoneBounds,satelliteAlpha,starCells,W,H,CW,CH,TIMES}
+}
 
 function timeAt(px,py,id){
   build()
@@ -382,6 +543,6 @@ function timeAt(px,py,id){
 }
 
 build()
-return {measurePhoneGuides,preparePhone,phonePixels,showLayers,resetLayers,timeAt,timesFor,TIMES,CELL,CW,CH,W,H,LAND,SHIP,SAT,JET,STAR,DISC,
+return {measurePhoneGuides,preparePhone,phoneData,phonePixels,showLayers,resetLayers,timeAt,timesFor,TIMES,CELL,CW,CH,W,H,LAND,SHIP,SAT,JET,STAR,DISC,
   maxLink:()=>maxLink, get kind(){return kind}, get occ(){return occ}}
 })()
