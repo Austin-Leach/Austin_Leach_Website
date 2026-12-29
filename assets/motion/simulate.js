@@ -126,10 +126,80 @@ const FPS=30,out={}
     for(let k=0;k<4;k++)c0[i*4+k]=ink[from[i]*4+k]
     for(let k=0;k<3;k++)c1[i*4+k]=duneRGB[tint[i]*3+k]
   }
-  const g0=new Uint8Array(placed*4)
-  for(let i=0;i<placed;i++)for(let k=0;k<3;k++)g0[i*4+k]=Math.min(255,duneRGB[growTint[i]*3+k]*1.12)
+  // Stranded columns used to lose height in place long after their neighbours.
+  // Re-time only their remaining grains, keeping the reverse random stream intact.
+  const savedSeed=s,begin=87,finish=126,clear=115
+  const stranded=new Int32Array(W)
+  let extra=0
+  for(let q=0;q<W;q++){
+    const height=pile[(finish*W+q)*2]
+    stranded[q]=height
+    extra+=height
+  }
+  const paths=new Float32Array((placed+extra)*12)
+  paths.set(grow.subarray(0,placed*12))
+  const g0=new Uint8Array((placed+extra)*4)
+  const roots=[]
+  for(let i=0;i<dst.length;i+=3)if(dst[i+1]>H*.55&&dst[i+2]<4.6)roots.push(i)
+  let original=placed
+  if(extra&&roots.length){
+    // Replace the late trips with a continuous lift from the actual surface.
+    let keep=0
+    for(let i=0;i<placed;i++){
+      const j=i*12
+      if(paths[j+8]>finish/FPS&&stranded[paths[j]])continue
+      if(keep!==i){paths.copyWithin(keep*12,j,j+12);growTint[keep]=growTint[i]}
+      keep++
+    }
+    original=placed=keep
+    for(let q=0;q<W;q++){
+      const n=stranded[q]
+      if(!n)continue
+      let lifted=0
+      const jitter=rnd()
+      for(let fr=begin;fr<NF;fr++){
+        const idx=(fr*W+q)*2
+        const u=cl((fr-begin)/(clear-begin),0,1)
+        const goal=Math.floor(n*u*u*(3-2*u)+jitter)
+        while(lifted<goal){
+          let dest=roots[Math.floor(rnd()*roots.length)]
+          for(let k=0;k<16;k++){
+            const alt=roots[Math.floor(rnd()*roots.length)]
+            if(Math.abs(dst[alt]-q)<Math.abs(dst[dest]-q))dest=alt
+          }
+          const y0=H-Math.max(1,pile[idx]-lifted),tx=dst[dest],ty=dst[dest+1]
+          const launch=(fr-rnd())/FPS,sw=gs()*28
+          paths.set([q,y0,q+sw,y0-(y0-ty)*.45,tx+sw,ty+55,tx,ty,
+            launch,launch+.72+.34*rnd(),rnd(),0],placed*12)
+          const color=3*Math.floor(rnd()*colours)
+          for(let k=0;k<3;k++)g0[placed*4+k]=duneRGB[color+k]
+          placed++;lifted++
+        }
+        pile[idx]=Math.max(0,pile[idx]-lifted)
+      }
+    }
+    for(let i=0;i<original;i++){
+      const j=i*12,q=paths[j],frame=Math.ceil(paths[j+8]*FPS)
+      if(frame<begin||!stranded[q])continue
+      const u=cl((frame-begin)/(clear-begin),0,1)
+      const shift=Math.min(H-paths[j+1],stranded[q]*u*u*(3-2*u))
+      paths[j+1]+=shift;paths[j+3]+=shift*.65
+    }
+    for(let fr=begin;fr<NF;fr++){
+      let sum=0
+      const base=fr*W*2
+      for(let q=0;q<9;q++)sum+=pile[base+2*q]
+      for(let q=0;q<W;q++){
+        if(q+9<W)sum+=pile[base+2*(q+9)]
+        if(q>=10)sum-=pile[base+2*(q-10)]
+        pile[base+2*q+1]=sum/(Math.min(W,q+10)-Math.max(0,q-9))
+      }
+    }
+    s=savedSeed
+  }
+  for(let i=0;i<original;i++)for(let k=0;k<3;k++)g0[i*4+k]=Math.min(255,duneRGB[growTint[i]*3+k]*1.12)
   out.fall={count:nb,track,rows,meta,release:tr,c0,c1}
-  out.grow={count:placed,wanted:ng,path:grow.slice(0,placed*12),c0:g0,c1:new Uint8Array(placed*4)}
+  out.grow={count:placed,wanted:ng,path:paths.subarray(0,placed*12),c0:g0.subarray(0,placed*4),c1:new Uint8Array(placed*4)}
   out.pile={data:pile,frames:NF};out.haze={data:haze,w:QW,h:QR,frames:NF,top:Q0*4}
 }
 

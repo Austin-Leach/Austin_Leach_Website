@@ -573,7 +573,7 @@ function tape(kind){
   if(tapes[kind]){if(tapes[kind].error)tapes[kind].load();return tapes[kind]}
   const video=document.createElement('video')
   video.muted=video.playsInline=true;video.preload='auto'
-  if(kind==='fwd')video.src='assets/motion/forward.webm'
+  if(kind==='fwd')video.src='assets/motion/forward.webm?v=77a1f0707947'
   else video.src='assets/motion/wind.webm'
   deck.append(video)
   return tapes[kind]=video
