@@ -13,8 +13,13 @@ function versionAsset(_, attribute, file){
   const version = createHash('sha256').update(text).digest('hex').slice(0,12)
   return `${attribute}="${file}?v=${version}"`
 }
+// SVG capture needs embedded fonts.
+const css = readFileSync(new URL('display.css',import.meta.url),'utf8')
+  .replace(/url\((assets\/(?:inter|space-grotesk)\.woff2)\)/g,(_,file)=>
+    'url(data:font/woff2;base64,'+readFileSync(new URL(file,import.meta.url)).toString('base64')+')')
 const updated = readFileSync(page,'utf8')
-  .replace(/(href|src)="([\w.-]+\.(?:css|js))(?:\?v=[\w.-]+)?"/g, versionAsset)
+  .replace(/<style id="site-css">.*?<\/style>/s,()=>'<style id="site-css">\n'+css+'</style>')
+  .replace(/(href|src)="((?:assets\/motion\/)?[\w.-]+\.(?:css|js))(?:\?v=[\w.-]+)?"/g, versionAsset)
   .replace(/(<p id="statement">).*?(<\/p>)/s, (_,start,end)=>start+statement+end)
   .replace(/(<div class="actions">).*?(<\/div>)/s, (_,start,end)=>start+actions+end)
   .replace(/(<nav id="nav"[^>]*>).*?(<\/nav>)/s, (_,start,end)=>start+nav+end)

@@ -1,13 +1,8 @@
-// Match the inline guide lines and the static image at every viewport size.
-(async () => {
-const canvas=document.querySelector('.orbit canvas')
-const backup=document.querySelector('.globe-backup')
-const c=canvas.getContext('2d')
-const response=await fetch('assets/land.json')
-if(!response.ok) throw new Error('Unable to load the globe coastline')
-const land=await response.json()
-if(!Array.isArray(land) || land.length!==360 || !land.every(row=>Array.isArray(row) && row.length%2===0 && row.every(Number.isFinite))) throw new Error('Invalid coastline data')
-
+// The live hero globe (../../orbit.js), drawn as separate layers so the film can take it apart.
+// Stacked in order, the layers reproduce the live drawing.
+window.ORBIT=(()=>{
+let c, LAND=false
+const land=FILM_DATA.land
 const paper='#f2f0eb',black='#090d10',slate='#86959f',dim='#425562',tau=2*Math.PI
 function stroke(shape,color=paper,w=1.4,fill=null){
  const p=typeof shape==='string'?new Path2D(shape):shape
@@ -65,17 +60,17 @@ function circle(r,color){
   c.lineWidth=1
   c.stroke()
 }
-function globe(R,longitude=170){
+function globe(R,longitude=-52){
   c.save()
   c.translate(cx,cy)
-  c.rotate(-23.4*rad)
+  c.rotate(6*rad)
   c.beginPath()
   c.arc(0,0,R,0,tau)
   c.clip()
-  c.fillStyle='#101519'
-  c.fill()
-  // Orthographic projection with adjustable central longitude, looking down from 18° N.
-  const tilt=18*rad, sin=Math.sin(tilt), cos=Math.cos(tilt)
+  if(!LAND){c.fillStyle='#101519'
+  c.fill()}
+  // Orthographic projection with adjustable central longitude, centered on the Atlantic at 28 N, 52 W.
+  const tilt=28*rad, sin=Math.sin(tilt), cos=Math.cos(tilt)
   function project(lat,lon){
     const y=Math.sin(lat*rad), r=Math.cos(lat*rad), z=r*Math.cos(lon*rad)
     return [R*r*Math.sin(lon*rad), R*(z*sin-y*cos), z*cos+y*sin]
@@ -89,8 +84,9 @@ function globe(R,longitude=170){
     }
     if(points.length)path(points,color,width)
   }
-  for(let lon=-180;lon<180;lon+=15)curve(-90,lon,1,0,180,'#45494c',.75)
-  for(let lat=-75;lat<=75;lat+=15)curve(lat,-180,0,1,360,'#45494c',.75)
+  if(!LAND)for(let lon=-180;lon<180;lon+=15)curve(-90,lon,1,0,180,'#45494c',.75)
+  if(!LAND)for(let lat=-75;lat<=75;lat+=15)curve(lat,-180,0,1,360,'#45494c',.75)
+  if(!LAND){c.restore();return}
   const stride=Math.max(1,Math.round(240/R))
   for(let i=0;i<land.length;i+=stride){
     const row=land[i], lat=i/2-89.75
@@ -109,46 +105,75 @@ function globe(R,longitude=170){
     }
   }
   c.restore()
-  circle(R,steel)
 }
 
-function draw(){
- canvas.width=1320
- canvas.height=1400
- c.scale(2,2)
- c.translate(10,0)
- c.lineJoin='round'
- c.lineCap='round'
 
- // Keep the satellite fixed relative to the globe and SVG guides.
- const sx=89, sy=105
- for(let i=0;i<105;i++)ring((i*397%647),i*i*53%697,.38+(i%3)*.16,null,0,dim)
- circle(286*1.06,'#9ca7ad')
- globe(286)
- circle(287,'#c1d4dd')
-
- function link(x,y,pad){
-   const a=Math.atan2(y-sy,x-sx)
-   beam(sx,sy,x-pad*Math.cos(a),y-pad*Math.sin(a))
- }
- const ships=[[231,442],[397,491],[438,521]]
- ships.forEach(([x,y],i)=>{
-   if(i<2)link(x,y,16)
-   sea(x,y,i ? .6 : .8)
- })
- link(427,362,.95*95)
- satellite(sx,sy,.94)
- place(427,362,.95,0,()=>{
-   fighter(51,-9,.96)
-   fighter(-22,-37,.92)
-   fighter(-49,24,1)
- })
+const sx=89, sy=105, ships=[[231,442],[397,491],[438,521]]
+const targets=[[231,442,16],[397,491,16],[427,362,76]]
+const jets=[[51,-9,.96],[-22,-37,.92],[-49,24,1]].map(([x,y,s])=>[427+x*.95,362+y*.95,s*.95])
+function layer(fn){
+  const canvas=document.createElement('canvas')
+  canvas.width=1320;canvas.height=1400
+  c=canvas.getContext('2d',{willReadFrequently:true})
+  c.scale(2,2);c.translate(10,0);c.lineJoin='round';c.lineCap='round'
+  fn()
+  return canvas
 }
-draw()
-canvas.hidden=false
-backup.hidden=true
-})().catch(error=>{
- document.querySelector('.orbit canvas').hidden=true
- document.querySelector('.globe-backup').hidden=false
- console.warn('Using static Pacific illustration.',error)
+function links(){
+  for(const [x,y,pad] of targets){
+    const a=Math.atan2(y-sy,x-sx)
+    beam(sx,sy,x-pad*Math.cos(a),y-pad*Math.sin(a))
+  }
+}
+const layers={
+  stars:layer(()=>{for(let i=0;i<105;i++)ring((i*397%647),i*i*53%697,.38+(i%3)*.16,null,0,dim)}),
+  disc:layer(()=>{LAND=false;globe(286)}),
+  land:layer(()=>{LAND=true;globe(286)}),
+  rings:layer(()=>{circle(286*1.06,'#9ca7ad');circle(286,steel);circle(287,'#c1d4dd')}),
+  links:layer(links),
+  ships:layer(()=>ships.forEach(([x,y],i)=>sea(x,y,i?.6:.8))),
+  satellite:layer(()=>satellite(sx,sy,.94)),
+  jets:layer(()=>jets.forEach(j=>fighter(...j)))
+}
+// The ring behind the satellite. The film shows it until the satellite covers it.
+const ringGap=layer(()=>{
+  c.setTransform(1,0,0,1,0,0)
+  c.drawImage(layers.rings,0,0)
+  c.globalCompositeOperation='destination-in'
+  c.drawImage(layers.satellite,0,0)
 })
+// Anything the satellite covers is punched out of the layers that move separately.
+for(const name of ['rings','links']){
+  const g=layers[name].getContext('2d')
+  g.setTransform(1,0,0,1,0,0)
+  g.globalCompositeOperation='destination-out'
+  g.drawImage(layers.satellite,0,0)
+}
+const order=['stars','disc','land','rings','links','ships','satellite','jets']
+function drawLayers(canvas){
+  // Keep the resting bitmap size stable. Resetting width would drop the 2d state mid-transition.
+  if(canvas.width!==1320||canvas.height!==1400){canvas.width=1320;canvas.height=1400}
+  const g=canvas.getContext('2d',{willReadFrequently:true})
+  g.setTransform(1,0,0,1,0,0)
+  g.globalAlpha=1
+  g.globalCompositeOperation='source-over'
+  g.clearRect(0,0,1320,1400)
+  order.forEach(n=>g.drawImage(layers[n],0,0))
+}
+let warmed=false
+function paint(canvas){
+  drawLayers(canvas)
+  // Masked compositing can change later rasterization. Warm once so rest and the handoff paint match.
+  if(!warmed&&window.HERO){
+    warmed=true
+    window.HERO.showLayers(2,true)
+    drawLayers(canvas)
+  }
+}
+// One jet per sprite, 180 x 180 texels around its centre.
+const jetSprites=layer(()=>{
+  c.setTransform(1,0,0,1,0,0)
+  jets.forEach(([x,y,s],i)=>{c.save();c.translate(90+i*180,90);c.scale(2,2);fighter(0,0,s);c.restore()})
+})
+return {layers,ringGap,paint,targets,jets,jetSprites,ships,order,sx,sy,cx,cy,R:286}
+})()

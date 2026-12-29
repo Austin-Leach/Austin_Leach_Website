@@ -18,6 +18,7 @@ exclude:
   - preview.mjs
   - refresh-fallback.mjs
   - publish.mjs
+  - garden-study
   - dist
   - assets/about-layouts.html
   - assets/archivo-LICENSE.txt

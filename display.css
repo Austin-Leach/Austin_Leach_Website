@@ -170,3 +170,47 @@ li:before{width:24px;height:1px;margin:0 12px 0 0}
 ul:before,ul:after{left:-8px;top:0;width:15px;height:3px}
 ul:after{top:auto;bottom:0}
 }
+
+/* The mode switch stays mounted during both directions of the transition. */
+.modes:not([hidden]){display:flex;align-items:center;gap:12px;font:500 clamp(14px,1.1vw,17px) Inter,sans-serif}
+.modes button{min-height:44px;color:#b5b8bb}
+.modes span{color:var(--olive)}
+.modes button[aria-pressed=true]{color:var(--paper);font-weight:700;text-decoration:underline;text-decoration-color:var(--indicator,var(--olive));text-underline-offset:7px}
+@media(min-width:981px){
+  :root{--bar:102px}
+  header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:58px 1fr}
+  .modes, header nav{justify-self:end}
+  header nav{grid-column:2;grid-row:2;align-self:start}
+  .modes[hidden]~nav{grid-row:1/3;align-self:center}
+}
+@media(max-width:980px){
+  .has-modes .modes{gap:7px;margin-inline:auto}
+  .has-modes #menu{padding-inline:0}
+}
+@media(max-width:370px){.modes button{font-size:13px}}
+body.switching,body.personal{overflow:hidden}
+body.personal,body.personal header,#personal{background:#223f32}
+body.personal header{border-color:#ffffff24}
+body.personal .modes button:not([aria-pressed=true]){color:#c4d2c8}
+body.personal .modes button[aria-pressed=true]{text-decoration-color:#f3b321}
+body.personal .stage,body.personal main>.block{display:none}
+body.personal #home{min-height:0}
+body.personal nav,body.personal #menu,.switching nav,.switching #menu{visibility:hidden}
+#personal,#dust{position:fixed;inset:var(--bar) 0 0;width:100%;height:calc(100% - var(--bar));z-index:2}
+#personal:not([hidden]){display:grid;place-items:center}
+.wordmark{position:relative;width:min(98vw,calc((100dvh - var(--bar)) * 1.94));aspect-ratio:1546/768;overflow:hidden}
+.wordmark img{display:block;width:100%;height:100%}
+#dust{z-index:3;pointer-events:none}
+.wordmark img+img{display:none}
+@media(max-aspect-ratio:9/8){
+  .wordmark{width:min(98vw,calc((100dvh - var(--bar)) * .5));aspect-ratio:786/1536}
+  .wordmark img{position:absolute;top:0;left:0;width:196.6921%;height:50%;clip-path:inset(0 50.84% 0 0)}
+  .wordmark img+img{display:block;top:50%;left:-96.6921%;clip-path:inset(0 0 0 49.16%)}
+}
+
+
+.switching main>.block{visibility:hidden}
+@media (pointer:fine) and (min-width:981px){html.has-modes{scrollbar-gutter:stable}}
+
+@supports not (height:100dvh){.wordmark{width:95%}}
+body.switching{overflow-anchor:none}
