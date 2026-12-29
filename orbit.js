@@ -153,7 +153,7 @@ const order=['stars','disc','land','rings','links','ships','satellite','jets']
 function drawLayers(canvas){
   // Keep the resting bitmap size stable. Resetting width would drop the 2d state mid-transition.
   if(canvas.width!==1320||canvas.height!==1400){canvas.width=1320;canvas.height=1400}
-  const g=canvas.getContext('2d',innerWidth<=760&&innerHeight>innerWidth?undefined:{willReadFrequently:true})
+  const g=canvas.getContext('2d',{willReadFrequently:true})
   g.setTransform(1,0,0,1,0,0)
   g.globalAlpha=1
   g.globalCompositeOperation='source-over'
