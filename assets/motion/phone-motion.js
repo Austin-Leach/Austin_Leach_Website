@@ -2,9 +2,9 @@
 window.phoneMotion=(()=>{
 const clamp=x=>Math.max(0,Math.min(1,x))
 function smooth(a,b,t){const v=clamp((t-a)/(b-a));return v*v*(3-2*v)}
-function context(w,h){
+function context(w,h,read=true){
   const c=document.createElement('canvas');c.width=w;c.height=h
-  return c.getContext('2d',{willReadFrequently:true})
+  return c.getContext('2d',read?{willReadFrequently:true}:undefined)
 }
 const T=THORN_DATA
 let prepared
@@ -22,7 +22,10 @@ function warm(){
       const d=tex.data,a=d[j],v=a?Math.min(1,d[j+1]/a):0
       d[j]=255*v;d[j+1]=250*v;d[j+2]=243*v;d[j+3]=a
     }
-    petals.putImageData(tex,0,0)
+    // Read the atlas once, then retain only the draw-optimized version.
+    petals.canvas.width=petals.canvas.height=0
+    const sprites=context(1152,640,false)
+    sprites.putImageData(tex,0,0)
     // Retain the source artwork's geodesic growth times, including root tips.
     for(let j=0;j<clock.length;j+=4){
       if(clock[j+2]<50)continue
@@ -40,8 +43,8 @@ function warm(){
       return rows
     }
     const buf=ctx.createImageData(1546,768)
-    ctx.clearRect(0,0,1546,768)
-    return {ink,bloom,petals:petals.canvas,inkLayer:ctx,buf,grow:buckets('grow'),drop:buckets('drop')}
+    ctx.canvas.width=ctx.canvas.height=0
+    return {ink,bloom,petals:sprites.canvas,inkLayer:context(1546,768,false),buf,grow:buckets('grow'),drop:buckets('drop')}
   }).catch(error=>{prepared=undefined;throw error})
 }
 function create(data,forward,canvas,rect,orbit,intro){

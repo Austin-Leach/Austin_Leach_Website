@@ -119,6 +119,20 @@ function build(){
     },.12,links ? .15 : .12)
   }
   buildGap()
+  // Sampling is complete. Keep only one set of layer bitmaps, with the
+  // original antialiasing, on drawing surfaces suitable for compositing.
+  if(mobile){
+    for(const key of ORBIT.order){
+      const source=L[key],copy=document.createElement('canvas')
+      copy.width=W;copy.height=H
+      const ctx=copy.getContext('2d')
+      if(!ctx)break
+      ctx.drawImage(source,0,0)
+      if(samples.has(source))samples.set(copy,samples.get(source))
+      L[key]=copy
+      source.width=source.height=0
+    }
+  }
   built=true
 }
 // Ring cells behind the satellite: visible once the ring is drawn, hidden as each satellite cell lands.
@@ -351,7 +365,7 @@ function showLayers(t,forward,phone=false){
   wipeIntro(t,forward)
   wipeGuides(t,forward,phone)
   wipeGrid(t,forward)
-  const ctx=orbit.getContext('2d',{willReadFrequently:true})
+  const ctx=orbit.getContext('2d',phone?undefined:{willReadFrequently:true})
   ctx.setTransform(1,0,0,1,0,0)
   ctx.globalAlpha=1
   ctx.globalCompositeOperation='source-over'
