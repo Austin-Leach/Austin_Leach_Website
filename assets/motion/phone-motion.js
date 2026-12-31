@@ -204,15 +204,23 @@ function makeBatch(ink,bloom,petalCanvas,logoImg){
   const sparkProg=program(quad+`
     layout(location=0) in vec4 path;
     layout(location=1) in vec4 times;
+    layout(location=2) in float landing;
+    uniform vec3 orbitBox;
+    uniform vec2 logoOffset;
     uniform float t,ratio;
     flat out vec4 bounds;
     flat out float a;
     void main(){
-      if(t<times.x||t>times.y){gl_Position=vec4(2,2,0,1);return;}
-      float u=smoothstep(times.x,times.y,t);
+      bool back=landing>0.;
+      float clockT=back?max(times.x,5.8-t+smoothstep(3.9,landing,t)*(times.x+landing-5.8)):t;
+      if(clockT<times.x||clockT>times.y+.12||(back&&t>landing+.19)){gl_Position=vec4(2,2,0,1);return;}
+      float u=smoothstep(times.x,times.y,clockT);
       float arc=sin(3.14159265*u);
-      vec2 p=mix(path.xy,path.zw,u)+arc*vec2(times.z*screen.x*.38+sin(u*9.+times.w)*18.,cos(u*6.+times.w)*screen.y*.14+screen.y*.1);
-      a=.64+.34*sin(t*7.+times.w);
+      vec2 link=back?orbitBox.xy+path.xy*orbitBox.z-.8:path.xy;
+      vec2 p=mix(link,path.zw+logoOffset,u)+arc*vec2(times.z*screen.x*.38+sin(u*9.+times.w)*18.,cos(u*6.+times.w)*screen.y*.14+screen.y*.1);
+      a=.64+.34*sin(clockT*7.+times.w);
+      if(back)a*=(1.-smoothstep(times.y,times.y+.12,clockT))*(1.-smoothstep(landing+.082,landing+.19,t));
+      else if(t>times.y){gl_Position=vec4(2,2,0,1);return;}
       bounds=vec4(p,p+1.6)*ratio;
       gl_Position=clip(mix(floor(bounds.xy),ceil(bounds.zw),corner())/ratio);
     }`,`
@@ -477,8 +485,9 @@ function makeBatch(ink,bloom,petalCanvas,logoImg){
   const sparkBuf=gl.createBuffer(),sparkVao=gl.createVertexArray()
   gl.bindVertexArray(sparkVao);gl.bindBuffer(gl.ARRAY_BUFFER,sparkBuf)
   for(let i=0;i<2;i++){
-    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)
+    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,36,i*16);gl.vertexAttribDivisor(i,1)
   }
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,36,32);gl.vertexAttribDivisor(2,1)
   const bloomBuf=gl.createBuffer(),bloomVao=gl.createVertexArray()
   const bd=new Float32Array(bloom.length*4)
   let minBloomAt=Infinity
@@ -502,6 +511,7 @@ function makeBatch(ink,bloom,petalCanvas,logoImg){
   const uStar={screen:loc(starProg,'screen'),orbitXform:loc(starProg,'orbitXform'),atlasSize:loc(starProg,'atlasSize'),t:loc(starProg,'t'),duration:loc(starProg,'duration'),growing:loc(starProg,'growing'),starAtlas:loc(starProg,'starAtlas')}
   const uJet={screen:loc(jetProg,'screen'),pose:loc(jetProg,'pose'),spriteIndex:loc(jetProg,'spriteIndex'),jetAtlas:loc(jetProg,'jetAtlas'),alpha:loc(jetProg,'alpha')}
   const uSpark={screen:loc(sparkProg,'screen'),t:loc(sparkProg,'t'),ratio:loc(sparkProg,'ratio'),height:loc(sparkProg,'height')}
+  uSpark.orbit=loc(sparkProg,'orbitBox');uSpark.offset=loc(sparkProg,'logoOffset')
   const uBloom={screen:loc(bloomProg,'screen'),logo:loc(bloomProg,'logo'),t:loc(bloomProg,'t'),growing:loc(bloomProg,'growing'),ratio:loc(bloomProg,'ratio')}
   const uPetal={screen:loc(petalProg,'screen'),heights:loc(petalProg,'heights'),logo:loc(petalProg,'logo'),t:loc(petalProg,'t'),columns:loc(petalProg,'columns'),growing:loc(petalProg,'growing'),petalAtlas:loc(petalProg,'petalAtlas')}
   const uFinish={screen:loc(finishProg,'screen'),logoBox:loc(finishProg,'logoBox'),height:loc(finishProg,'height'),finish:loc(finishProg,'finish'),logoTex:loc(finishProg,'logoTex')}
@@ -580,6 +590,8 @@ function makeBatch(ink,bloom,petalCanvas,logoImg){
       gl.uniform4f(uMark.box,curBoxLeft,curBoxTop,initW,initRectH)
       gl.useProgram(sparkProg)
       gl.uniform2f(uSpark.screen,curW,curH);gl.uniform1f(uSpark.height,canvas.height)
+      gl.uniform3f(uSpark.orbit,ox,oy,ok)
+      gl.uniform2f(uSpark.offset,forward?0:-curLeft,forward?0:-curTop)
       gl.useProgram(bloomProg)
       gl.uniform2f(uBloom.screen,curW,curH);gl.uniform4f(uBloom.logo,curBoxLeft,curBoxTop,k,ky)
       gl.useProgram(petalProg)
@@ -600,11 +612,12 @@ function makeBatch(ink,bloom,petalCanvas,logoImg){
     gl.bindBuffer(gl.ARRAY_BUFFER,dustBuf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
 
     let minSpark=Infinity,maxSpark=-Infinity
-    if(forward&&sparks.length){
-      const sd=new Float32Array(sparks.length*8)
+    if(sparks.length){
+      const sd=new Float32Array(sparks.length*9)
       sparks.forEach((p,i)=>{
-        sd.set([p.x,p.y,p.dx,p.dy,p.at,p.end,p.sw,p.phase],i*8)
-        if(p.at<minSpark)minSpark=p.at;if(p.end>maxSpark)maxSpark=p.end
+        sd.set([p.x,p.y,p.dx,p.dy,p.at,p.end,p.sw,p.phase,p.landing],i*9)
+        minSpark=Math.min(minSpark,forward?p.at:5.8-p.end-.12)
+        maxSpark=Math.max(maxSpark,forward?p.end:p.landing+.19)
       })
       gl.bindBuffer(gl.ARRAY_BUFFER,sparkBuf);gl.bufferData(gl.ARRAY_BUFFER,sd,gl.STATIC_DRAW)
     }
@@ -780,21 +793,12 @@ function makeBatch(ink,bloom,petalCanvas,logoImg){
         gl.bindVertexArray(plainVao)
         gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
       }
-      if(forward&&sparks.length&&t>=minSpark&&t<=maxSpark){
+      if(sparks.length&&t>=minSpark&&t<=maxSpark){
         gl.useProgram(sparkProg);gl.uniform1f(uSpark.t,t)
         gl.bindVertexArray(sparkVao)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,sparks.length)
       }
-      if(forward?t>=minBloomAt-.1:t<1.7){
-        gl.useProgram(bloomProg);gl.uniform1f(uBloom.t,t)
-        gl.bindVertexArray(bloomVao)
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,bloom.length)
-      }
-      if(petals.length&&(forward?t>=minPetalOpen:t<maxPetalEnd)){
-        gl.useProgram(petalProg);gl.uniform1f(uPetal.t,t)
-        gl.bindVertexArray(petalVao)
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,petals.length)
-      }
+      // Flower-only revision: old yellow circles & white daisies replaced by BOTANICAL_FX overlay
       if(finish>0){
         gl.useProgram(finishProg);gl.uniform1f(uFinish.finish,finish)
         gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,logoTex)
@@ -948,24 +952,49 @@ function layout(data,forward,rect,orbit,intro){
     grain(x,y,1.02+.53*(1-(y-ib.top)/ib.height)+rand()*.1,(y>=actions.top?4.03:3.84)+rand()*.45)
   }
   text.canvas.width=text.canvas.height=0
-  if(forward)sample(ORBIT.layers.links,215,(x,y,u,v,i)=>{
-    const flower=bloom[i%9]
-    sparks.push({x,y,at:.5+.19*rand(),
+  // Keep the outbound seeds. On return, snap outline samples to the yellow
+  // core and store native coordinates so toolbar changes move both together.
+  const links=ORBIT.layers.links
+  const inkLinks=forward?null:links.getContext('2d').getImageData(0,0,links.width,links.height).data
+  const petalSeed=seed
+  sample(links,215,(x,y,u,v,i)=>{
+    const flower=bloom[i%bloom.length]
+    let landing=0
+    if(!forward){
+      let best=Infinity
+      x=u+.5;y=v+.5
+      for(let b=v-8;b<=v+8;b++)for(let a=u-8;a<=u+8;a++){
+        const j=4*(b*links.width+a),d=(a-u)**2+(b-v)**2
+        if(d>=best||inkLinks[j]<240||inkLinks[j+1]<185||inkLinks[j+3]<240)continue
+        x=a+.5;y=b+.5;best=d
+      }
+      const ds=clamp(Math.hypot((x>>1)*2+1-2*(ORBIT.sx+10),(y>>1)*2+1-2*ORBIT.sy)/HERO.maxLink())
+      landing=3.36+(HERO.TIMES.links[0]+.65*ds-.8)/1.85
+    }
+    sparks.push({x,y,landing,at:.5+.19*rand(),
       dx:rect.left+k*flower.x,dy:rect.top+ky*flower.y,end:flower.at+.15*rand(),
       sw:rand()*2-1,phase:rand()*6.28})
   })
+  if(!forward)seed=petalSeed
   T.petals.forEach(([index,angle,open,x,y],i)=>{
     const f=bloom[index],at=.28+.93*(1-x/1546)+rand()*.54
     petals.push({i,x,y,f,at,open,drift:rand()*2-1,phase:rand()*6.28})
   })
   return layouts[+forward]={key,grains,sparks,petals}
 }
-function create(data,forward,canvas,rect,orbit,intro){
+function create(data,forward,canvas,rect,orbit,intro,decay,logo){
   const initVp=viewportMetrics()
   const W=initVp.w,H=initVp.h,dpr=Math.min(2,devicePixelRatio||1)
+  let linkX=0,linkY=0,linkScale=1
   let curLeft=initVp.left,curTop=initVp.top,curW=W,curH=H
   function syncOverlay(vp){
     curLeft=vp.left;curTop=vp.top;curW=vp.w;curH=vp.h
+    if(!forward){
+      const box=orbit.getBoundingClientRect()
+      linkScale=Math.min(box.width/1320,box.height/1400)
+      linkX=box.left-curLeft+box.width/2-660*linkScale
+      linkY=box.top-curTop+box.height/2-700*linkScale
+    }
     const bw=Math.max(1,Math.round(curW*dpr)),bh=Math.max(1,Math.round(curH*dpr))
     if(canvas.width!==bw)canvas.width=bw
     if(canvas.height!==bh)canvas.height=bh
@@ -995,8 +1024,24 @@ function create(data,forward,canvas,rect,orbit,intro){
     logoFallbackKey=key
     return logoFallback={canvas:lc.canvas,x0,y0,pw,ph}
   }
+  // Flower-only botanical overlay canvas synced tightly above the WebGL2/2D portrait canvas
+  const botOverlay=document.createElement('canvas')
+  botOverlay.id='phone-botanical'
+  botOverlay.setAttribute('aria-hidden','true')
+  botOverlay.style.cssText='position:fixed;left:0;top:0;z-index:3;pointer-events:none'
+  canvas.after(botOverlay)
+  const bctx=botOverlay.getContext('2d')
+  function syncBotOverlay(vp){
+    const bw=Math.max(1,Math.round(vp.w*dpr)),bh=Math.max(1,Math.round(vp.h*dpr))
+    if(botOverlay.width!==bw)botOverlay.width=bw
+    if(botOverlay.height!==bh)botOverlay.height=bh
+    botOverlay.style.left=vp.left+'px';botOverlay.style.top=vp.top+'px'
+    botOverlay.style.width=vp.w+'px';botOverlay.style.height=vp.h+'px'
+    bctx.setTransform(dpr,0,0,dpr,0,0)
+  }
+  syncBotOverlay(initVp)
   let gpu
-  try{gpu=batch?.start(canvas,grains,floor,rect,forward,dot,dpr,W,H,orbit,sparks,petals,syncOverlay)}
+  try{gpu=batch?.start(canvas,grains,floor,rect,forward,dot,dpr,W,H,orbit,sparks,petals,vp=>{syncOverlay(vp);syncBotOverlay(vp)})}
   catch(error){batch?.hide();console.warn('Using 2D particles',error)}
   let lastInk=-1,previous=0,overlayDirty=true
   // 8x4 dirty tile bounds for the 2D fallback ink layer (1546x768)
@@ -1080,38 +1125,22 @@ function create(data,forward,canvas,rect,orbit,intro){
     if(showInk){
       g.drawImage(inkLayer.canvas,rLeft,rTop,rect.width,rect.height)
     }
-    if(forward){
+    if(sparks.length){
       g.fillStyle='#ffcd51'
       for(const p of sparks){
-        if(t<p.at||t>p.end)continue
-        const u=smooth(p.at,p.end,t),arc=Math.sin(Math.PI*u)
-        const x=p.x+(p.dx-p.x)*u+arc*(p.sw*fw*.38+Math.sin(u*9+p.phase)*18)
-        const y=p.y+(p.dy-p.y)*u+arc*(Math.cos(u*6+p.phase)*fh*.14+fh*.1)
-        g.globalAlpha=.64+.34*Math.sin(t*7+p.phase)
+        const clock=forward?t:Math.max(p.at,5.8-t+smooth(3.9,p.landing,t)*(p.at+p.landing-5.8))
+        if(forward?(t<p.at||t>p.end):(clock>p.end+.12||t>p.landing+.19))continue
+        const u=smooth(p.at,p.end,clock),arc=Math.sin(Math.PI*u)
+        const sx=forward?p.x:linkX+p.x*linkScale-.8,sy=forward?p.y:linkY+p.y*linkScale-.8
+        const x=sx+(p.dx-(forward?0:curLeft)-sx)*u+arc*(p.sw*fw*.38+Math.sin(u*9+p.phase)*18)
+        const y=sy+(p.dy-(forward?0:curTop)-sy)*u+arc*(Math.cos(u*6+p.phase)*fh*.14+fh*.1)
+        const fade=forward?1:(1-smooth(p.end,p.end+.12,clock))*(1-smooth(p.landing+.082,p.landing+.19,t))
+        g.globalAlpha=(.64+.34*Math.sin(clock*7+p.phase))*fade
         g.fillRect(x,y,1.6,1.6)
       }
       g.globalAlpha=1
     }
-    for(const f of bloom){
-      const a=forward?smooth(f.at-.1,f.at+.31,t):1-smooth(.7,1.7,t)
-      if(!a)continue
-      g.beginPath();g.arc(rLeft+f.x*k,rTop+f.y*ky,f.r*k*a,0,2*Math.PI)
-      g.fillStyle='#f3b321';g.fill();g.strokeStyle='black';g.lineWidth=.9;g.stroke()
-    }
-    for(const p of petals){
-      const u=forward?smooth(p.open,p.open+.57,t):1
-      if(!u)continue
-      if(!forward&&t>=p.at+1.19*(1.25+.26*p.drift))continue
-      const fall=forward?0:clamp((t-p.at)/(1.25+.26*p.drift))
-      const x=rLeft+p.x*k+fall*(p.drift*fw*.09+12*Math.sin(t*7+p.phase))
-      const startY=rTop+p.y*ky
-      const y=startY+(fh-6-floor[idx(x>>1)]-startY)*fall**1.55
-      g.save();g.translate(x,y);g.rotate(forward?-.4*(1-u):fall*(2+p.drift*4))
-      g.globalAlpha=forward?1:1-smooth(1,1.19,(t-p.at)/(1.25+.26*p.drift))
-      const size=128*k*u
-      g.drawImage(data.petals,p.i%9*128,Math.floor(p.i/9)*128,128,128,-size/2,-size/2,size,size)
-      g.restore()
-    }
+    // Flower-only revision: drawn cleanly by BOTANICAL_FX in draw()
     if(finish>0){
       const lf=getLogoFallback(rLeft,rTop)
       if(lf){
@@ -1122,6 +1151,22 @@ function create(data,forward,canvas,rect,orbit,intro){
     }
   }
   const idx=x=>Math.max(0,Math.min(columns-1,x))
+  // The shared landing solver needs the dune height at future clip times.
+  // Use the same grain intervals and triangular filter as the visible pile.
+  const byColumn=forward?null:Array.from({length:columns},()=>[])
+  if(byColumn)for(const p of grains)byColumn[idx(p.base>>1)].push(p)
+  function pileAt(column,clipTime){
+    if(clipTime===undefined)return floor[column]
+    const seconds=(clipTime-decay.from)/decay.rate
+    if(seconds<=0)return 0
+    let sum=0
+    for(let r=-6;r<=6;r++){
+      for(const p of byColumn[idx(column+r)]){
+        if(seconds>=p.land&&seconds<p.lift)sum+=7-Math.abs(r)
+      }
+    }
+    return sum/49*W/850
+  }
   function draw(t,globeTime){
     piles.fill(0)
     for(const p of grains)if(t>=p.land&&t<p.lift)piles[p.base>>1]++
@@ -1130,15 +1175,48 @@ function create(data,forward,canvas,rect,orbit,intro){
       for(let r=-6;r<=6;r++)sum+=piles[idx(x+r)]*(7-Math.abs(r))
       floor[x]=sum/49*W/850
     }
-    if(gpu?.render(t,globeTime)){
+    const usedGpu=gpu?.render(t,globeTime)
+    if(usedGpu){
       if(overlayDirty){g.clearRect(0,0,curW,curH);overlayDirty=false}
-      return true
+    }else{
+      fallback(t)
     }
-    fallback(t)
-    return false
+    if(window.BOTANICAL_FX?.ready){
+      const vp=viewportMetrics()
+      if(vp.left!==curLeft||vp.top!==curTop||vp.w!==curW||vp.h!==curH)syncBotOverlay(vp)
+      const fw=vp.w,fh=vp.h
+      const rLeft=rect.left-vp.left,rTop=rect.top+(forward?(fh-H)/2-vp.top:-vp.top)
+      bctx.clearRect(0,0,fw,fh)
+      if(forward){
+        const finish=smooth(6.48,6.84,t)
+        if(finish<1&&t>=4.25){
+          bctx.globalAlpha=1-finish
+          BOTANICAL_FX.drawForward(bctx,t,rLeft,rTop,k,ky)
+          bctx.globalAlpha=1
+        }
+      }else{
+        const dClock=decay.from+t*decay.rate
+        // Fade the whole layer like the desktop video, including sprites
+        // that set their own alpha while drying on the dune.
+        if(dClock>=decay.to)botOverlay.style.opacity=1-smooth(decay.to,decay.to+decay.blend*decay.rate,dClock)
+        if(dClock<decay.to+decay.blend*decay.rate){
+          // Scale horizontal flutter to the wordmark. Match vertical travel
+          // to the available drop from the flower band to the visible floor.
+          const unit=k/logo.scale
+          const groundYAt=(x,when)=>(fh-pileAt(idx(Math.floor(x*unit/2)),when))/unit
+          const fallScale=(fh-rTop-320*ky)/unit/(1080-logo.y-320*logo.scale)
+          bctx.save()
+          bctx.scale(unit,unit)
+          BOTANICAL_FX.drawDecay(bctx,dClock,rLeft/unit,rTop/unit,k/unit,ky/unit,groundYAt,fallScale,fw/unit,true)
+          bctx.restore()
+        }
+      }
+    }
+    return !!usedGpu
   }
+  draw.cleanup=()=>{botOverlay.remove()}
   draw.ownsAll=!!gpu?.ownsAll
   return draw
 }
-return {warm,create,layout,viewportMetrics,hide(){batch?.hide()}}
+return {warm,create,layout,viewportMetrics,hide(){batch?.hide();document.querySelectorAll('#phone-botanical').forEach(el=>el.remove())}}
 })()

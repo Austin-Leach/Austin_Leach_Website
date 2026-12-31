@@ -9,6 +9,8 @@ const modes=$('.modes'), [workBtn,lifeBtn]=modes.querySelectorAll('button')
 const header=$('header'), nav=$('#nav'), stage=$('.stage'), brand=$('.brand')
 const personal=$('#personal'), wordmark=$('.wordmark'), orbit=$('.orbit canvas')
 const film=$('#film'), decay=$('#decay'), video=$('#clip'), veil=$('#veil')
+const botCanvas=document.createElement('canvas');botCanvas.id='botanical';botCanvas.hidden=true;botCanvas.setAttribute('aria-hidden','true');botCanvas.style.cssText='position:fixed;top:0;left:0;z-index:3;pointer-events:none;width:100vw;height:100vh';film.after(botCanvas)
+const botCtx=botCanvas.getContext('2d')
 const themeColor=$('meta[name=theme-color]')
 const quiet=matchMedia('(prefers-reduced-motion: reduce)')
 const FWD={from:.4,to:7}, WIND={from:.8,to:6.05,rate:1.85}, SPAN={fwd:FWD,wind:WIND}
@@ -200,7 +202,7 @@ let assets,job=0
 async function prepare(){
   const mine=++job
   await document.fonts.ready
-  assets??=await Promise.all([F.logo,F.dune,T.growth,T.petalAtlas].map(image))
+  assets??=await Promise.all([wordmark.querySelector('img').src,F.dune,T.growth,T.petalAtlas].map(image)).then(async a=>{await BOTANICAL_FX.warm();return a})
   const [logo,duneImg,growthImg,petalImg]=assets
   if(!programs.scene)startGL()
   const f=frame()
@@ -348,21 +350,10 @@ async function prepare(){
   // path rows hold: x0 y0 x1 y1 | x2 y2 x3 y3 | release arrival phase kind
   for(const [n,s] of [['grow',grow],['wind',wind]])geometry(n,'travel',[['pathA',4,s.path,48,0],['pathB',4,s.path,48,16],['when',4,s.path,48,32],['c0',4,s.c0],['c1',4,s.c1]],s.count)
 
-  // The 432 sparks of gr.c: shuffled along the three links, every ninth to the same flower.
-  const ends=ORBIT.targets.map(([x,y,p])=>{const a=Math.atan2(y-ORBIT.sy,x-ORBIT.sx);return at(x-p*Math.cos(a),y-p*Math.sin(a))}).map(e=>[e[0]/scale,e[1]/scale])
-  const s0=[sat[0]/scale,sat[1]/scale],len=ends.map(e=>Math.hypot(e[0]-s0[0],e[1]-s0[1])),total=len[0]+len[1]+len[2],sparks=[]
-  const maxLinkSim=Math.max(1,HERO.maxLink()*k/scale)
-  for(let i=0;i<432;i++){
-    const r=n=>h2(i*7+3,n*13+1),q=r(1)*total,n=q<len[0]?0:q<len[0]+len[1]?1:2,e=ends[n],m=.05+.95*r(2)
-    const x0=s0[0]+(e[0]-s0[0])*m+(r(3)-.5)*4,y0=s0[1]+(e[1]-s0[1])*m+(r(4)-.5)*4,fl=T.flowers[i%9]
-    const fx=(mk.x+fl[0]*mk.k)/scale,fy=(mk.y+fl[1]*mk.k)/scale,rr=fl[2]*mk.k/scale*Math.sqrt(r(5))*.8,a=r(6)*6.283,b=r(7)*6.283,R2=30+420*r(8)
-    sparks.push(x0,y0,x0+(r(9)-.35)*900,y0+(300+900*r(10))*SH/1920,fx+rr*Math.cos(a)+R2*Math.cos(b),fy+rr*Math.sin(a)+R2*Math.sin(b),fx+rr*Math.cos(a),fy+rr*Math.sin(a),
-      .50+.45*clamp(Math.hypot(x0-s0[0],y0-s0[1])/maxLinkSim),fl[4]+.02+.22*r(11),r(12),0)
-  }
-  const sp=new Float32Array(sparks)
+  const {sp,s0}=sparkPaths(at,sat,k,scale,SH,mk)
   geometry('fire','fire',[['pathA',4,sp,48,0],['pathB',4,sp,48,16],['when',4,sp,48,32]],432)
-  geometry('bud','bud',[['bloom',4,new Float32Array(T.flowers.flatMap(b=>b.slice(0,4)))],['opens',1,new Float32Array(T.flowers.map(b=>b[4]))]],9)
-  geometry('petal','petal',[['petal',4,new Float32Array(T.petals.flatMap(p=>p.slice(1,5)))],['bloom',4,new Float32Array(T.petals.flatMap(p=>T.flowers[p[0]].slice(0,4)))],['index',1,new Float32Array(T.petals.map((_,i)=>i))]],45)
+  geometry('bud','bud',[['bloom',4,new Float32Array(Math.max(1,T.flowers.length)*4)],['opens',1,new Float32Array(Math.max(1,T.flowers.length))]],0)
+  geometry('petal','petal',[['petal',4,new Float32Array(4)],['bloom',4,new Float32Array(4)],['index',1,new Float32Array(1)]],0)
 
   kit.uniforms={view:[f.W,f.H],stage:[f.W/scale,f.H/scale],scale,dpr:f.dpr,clip:[f.x,f.y,f.s],globe:[gx/scale,gy/scale,gr/scale],cell,sat:s0,barY:f.bar-1,
     logoRect:[mk.x,mk.y,mk.k,0],mh:wind.mh,hazeTop:haze.top,hazeRows:haze.h}
@@ -428,7 +419,7 @@ function paint(part,t,extra={}){
       flyJets(t)
       if(t>.8){use('sand',{frames:kit.frames.pile},{skyline:'pile',duneTex:'dune',speck:'speck'});drawSet()}
     }
-    if(t>4){use('petal',{},{petals:'petals'});drawSet('petal');use('bud',{});drawSet('bud')}
+    // Flower-only revision: draw the 5 new flowers + 2 leaves unfurling anchored to their stems on botCanvas
     if(t<7){use('fire',{});drawSet('fire')}
     if(!extra.particlesOnly&&t>.8){use('veil',{frames:kit.frames.haze},{landing:'landing',counts:'countsA'});drawSet()}
     const finish=ss(6.62,6.95,t)
@@ -450,8 +441,26 @@ function flyJets(t){
     use('jet',{jet:[j.x+p[0],j.y+p[1],90*kit.k,j.i],pose:[p[0]-p0[0],p[1]-p0[1],size,bank]},{sprite:'sprites'});drawSet()
   }
 }
+function drawBotanical(part,t,extra={}){
+  if(part!=='fwd'||extra.ash||extra.particlesOnly||!kit||t<4.25||t>=6.96){
+    if(!botCanvas.hidden){botCtx.clearRect(0,0,botCanvas.width,botCanvas.height);botCanvas.hidden=true}
+    return
+  }
+  const f=kit.f,dpr=f.dpr,bw=f.w,bh=f.h
+  if(botCanvas.width!==bw||botCanvas.height!==bh){botCanvas.width=bw;botCanvas.height=bh}
+  botCanvas.style.width=f.W+'px';botCanvas.style.height=f.H+'px'
+  botCtx.setTransform(dpr,0,0,dpr,0,0)
+  botCtx.clearRect(0,0,f.W,f.H)
+  const [mx,my,mk]=kit.uniforms.logoRect
+  const finish=ss(6.62,6.95,t)
+  botCtx.globalAlpha=1-finish
+  BOTANICAL_FX.drawForward(botCtx,t,mx,my-0.21,mk,mk*1.001,true)
+  botCtx.globalAlpha=1
+  botCanvas.hidden=false
+}
 function draw(part,t,extra={}){
   paint(part,t,extra)
+  drawBotanical(part,t,extra)
   mood(part,t,extra)
 }
 function mood(part,t,extra={}){ // page colour and navigation that go with this moment
@@ -468,7 +477,7 @@ function mood(part,t,extra={}){ // page colour and navigation that go with this 
 }
 
 /* ---------- decay.mp4 ---------- */
-const reel=decay.getContext('2d',{alpha:false})
+const reel=decay.getContext('2d',{alpha:true})
 // On portrait screens there is more air below the name. Separate the
 // bright petals from the ash so their flight gets longer, not their shape.
 let strip,blockedStrip=false
@@ -513,10 +522,62 @@ function portraitFall(w,h,bottom){
   }
   return true
 }
-function drawClip(){
-  const f=spot(),t=video.currentTime
+// Retain the exact resting DOM pixels until each local part begins to decay.
+const reveal=document.createElement('canvas')
+reveal.width=480;reveal.height=270
+const mask=reveal.getContext('2d')
+function revealClip(t,w,bottom){
+  if(t>=4.65)return
+  if(t<.87){reel.clearRect(0,0,w,bottom);return}
+  mask.clearRect(0,0,480,270)
+  // Open soft windows at the flower heads before each first petal drops.
+  for(const item of BOTANICAL_DATA.items){
+    const leaf=item.type==='leaf'
+    const parts=leaf?[{sx:.5,sy:.5,fallsAt:item.decayStart}]:item.petals
+    for(const part of parts){
+      const age=t-part.fallsAt
+      if(age<-.04)continue
+      const x=(LOGO.x+(item.x+part.sx*item.w)*LOGO.scale)/4
+      const y=(LOGO.y+(item.y+part.sy*item.h)*LOGO.scale)/4
+      const radius=leaf?38+age*29:11+Math.max(0,age)*30
+      const grad=mask.createRadialGradient(x,y,radius*.62,x,y,radius)
+      grad.addColorStop(0,'black');grad.addColorStop(1,'transparent')
+      mask.globalAlpha=ss(-.04,leaf ? .15 : .09,age);mask.fillStyle=grad;mask.fillRect(0,0,480,270)
+      // Include the downward path as a petal accelerates past its source.
+      if(age>.2){
+        mask.globalAlpha=ss(.2,.45,age)
+        const r=radius*.9
+        const trail=mask.createLinearGradient(x-r,0,x+r,0)
+        trail.addColorStop(0,'transparent');trail.addColorStop(.22,'black')
+        trail.addColorStop(.78,'black');trail.addColorStop(1,'transparent')
+        mask.fillStyle=trail;mask.fillRect(x-r,y,2*r,270-y)
+      }
+    }
+  }
+  // Hand the underlying black stems and roots to the ash wave progressively.
+  mask.globalAlpha=1
+  const edge=590-740*clamp((t-1.7)/2.95)
+  const grad=mask.createLinearGradient(edge-100,0,edge+70,0)
+  grad.addColorStop(0,'transparent');grad.addColorStop(1,'black')
+  mask.fillStyle=grad;mask.fillRect(0,0,480,270)
+  reel.save();reel.globalCompositeOperation='destination-in'
+  reel.drawImage(reveal,0,0,w,bottom);reel.restore()
+}
+function clipLayout(f,t){
   const w=Math.round(1920*Math.min(1,f.s*Math.min(devicePixelRatio||1,2))),h=Math.round(w*9/16)
   const height=Math.max(1080,(innerHeight-f.y)/f.s),bottom=Math.round(height*w/1920)
+  const u=w/1920,k=LOGO.scale*u,lx=LOGO.x*u,ly=LOGO.y*u
+  const groundYAt=(x,when=t)=>{
+    const pos=clamp(x/u/4,0,F.profile.length-1)
+    const ix=Math.floor(pos),next=Math.min(ix+1,F.profile.length-1)
+    const pile=F.profile[ix]+(F.profile[next]-F.profile[ix])*(pos-ix)
+    return Math.max(h,bottom)-pile*ss(3.8,8.4,when)*u
+  }
+  return {w,h,height,bottom,u,k,lx,ly,groundYAt}
+}
+function drawClip(){
+  const t=video.currentTime
+  const {w,h,height,bottom,u,k,lx,ly,groundYAt}=clipLayout(spot(),t)
   if(decay.width!==w||decay.height!==bottom){decay.width=w;decay.height=bottom}
   decay.style.height=height+'px'
   reel.imageSmoothingQuality='high'
@@ -530,24 +591,19 @@ function drawClip(){
     const cut=Math.round(h*.8),foot=Math.round(h*150/1080)
     extend=bottom-h
     reel.fillStyle='#223f2f';reel.fillRect(0,h,w,bottom-h)
-    if(extend&&!(compact()&&t>1&&portraitFall(w,h,bottom))){
+    if(extend){
       reel.drawImage(video,0,cut*1080/h,1920,930-cut*1080/h,0,cut,w,h-foot-cut+extend)
       reel.drawImage(video,0,930,1920,150,0,h-foot+extend,w,foot)
     }
   }
-  // Two groups of petals in the source stop above the sand. Ease them
-  // down locally, retaining the floor row and releasing as the mound rises.
-  function land(x,width,drop){
-    if(drop<.05)return
-    const u=w/1920,base=h+extend
-    const band=(a,b,y,z)=>reel.drawImage(video,x,a,width,b-a,x*u,base+(y-1080)*u,width*u,(z-y)*u)
-    band(965,1030,965,1030+drop)
-    band(1030,1074,1030+drop,1074+drop*.8)
-    band(1074,1080,1074+drop*.8,1080)
-  }
-  land(1824,96,6*ss(4.65,5.1,t)*(1-ss(6.25,6.85,t)))
-  land(1708,96,6*ss(5.95,6.35,t)*(1-ss(7.55,8.25,t)))
+  // Flower-only revision: remove ONLY old daisies & falling petals from the decoded decay.mp4 frame, preserving all ash/dust/dune/haze.
+  if(BOTANICAL_FX.ready)BOTANICAL_FX.cleanDecayFrame(reel,w,h,t,groundYAt)
   reel.globalCompositeOperation='lighter';reel.fillStyle='rgb(0,0,3)';reel.fillRect(0,0,w,bottom)
+  reel.globalCompositeOperation='source-over'
+  if(BOTANICAL_FX.ready){
+    BOTANICAL_FX.drawDecay(reel,t,lx,ly-.21*k,k,k*1.001,groundYAt,u,w,true)
+    revealClip(t,w,bottom)
+  }
 }
 function still(part,t,extra={},over=1){ // keep one film frame underneath while the next part fades in
   decay.style.height="1080px"
@@ -562,7 +618,7 @@ function still(part,t,extra={},over=1){ // keep one film frame underneath while 
   decay.hidden=false;decay.style.opacity=1;film.style.opacity=0
 }
 // The film is transparent, so the frame underneath has to leave at the same rate as the film arrives.
-function cross(over){film.style.opacity=over;decay.style.opacity=1-over;if(over===1)decay.hidden=true}
+function cross(over){film.style.opacity=over;botCanvas.style.opacity=over;decay.style.opacity=1-over;if(over===1)decay.hidden=true}
 function cue(){if(!video.hasAttribute('src'))return;video.pause();if(Math.abs(video.currentTime-DECAY.from)>.02)video.currentTime=DECAY.from}
 
 /* ---------- the recorded version ---------- */
@@ -606,6 +662,115 @@ const bed=document.createElement('canvas'),bedCtx=bed.getContext('2d')
 bed.hidden=true;bed.setAttribute('aria-hidden','true')
 bed.style.cssText='position:fixed;left:0;bottom:0;width:var(--film-width);z-index:3;pointer-events:none'
 veil.before(bed)
+function sparkPaths(at,sat,k,scale,SH,mk){
+  const ends=ORBIT.targets.map(([x,y,p])=>{const a=Math.atan2(y-ORBIT.sy,x-ORBIT.sx);return at(x-p*Math.cos(a),y-p*Math.sin(a))}).map(e=>[e[0]/scale,e[1]/scale])
+  const s0=[sat[0]/scale,sat[1]/scale],len=ends.map(e=>Math.hypot(e[0]-s0[0],e[1]-s0[1])),total=len[0]+len[1]+len[2],sparks=[]
+  const maxLinkSim=Math.max(1,HERO.maxLink()*k/scale)
+  for(let i=0;i<432;i++){
+    const r=n=>h2(i*7+3,n*13+1),q=r(1)*total,n=q<len[0]?0:q<len[0]+len[1]?1:2,e=ends[n],m=.05+.95*r(2)
+    const x0=s0[0]+(e[0]-s0[0])*m+(r(3)-.5)*4,y0=s0[1]+(e[1]-s0[1])*m+(r(4)-.5)*4,fl=T.flowers[i%T.flowers.length]
+    const fx=(mk.x+fl[0]*mk.k)/scale,fy=(mk.y+fl[1]*mk.k)/scale,rr=fl[2]*mk.k/scale*Math.sqrt(r(5))*.8,a=r(6)*6.283,b=r(7)*6.283,R2=30+420*r(8)
+    sparks.push(x0,y0,x0+(r(9)-.35)*900,y0+(300+900*r(10))*SH/1920,fx+rr*Math.cos(a)+R2*Math.cos(b),fy+rr*Math.sin(a)+R2*Math.sin(b),fx+rr*Math.cos(a),fy+rr*Math.sin(a),
+      .50+.45*clamp(Math.hypot(x0-s0[0],y0-s0[1])/maxLinkSim),fl[4]+.02+.22*r(11),r(12),0)
+  }
+  const sp=new Float32Array(sparks)
+  return {sp,s0}
+}
+// The desktop return uses the exact same seeded Beziers as the outbound film.
+// Draw above both the decay video and wind so the renderer switch cannot cut it.
+const goldLayer=document.createElement('canvas'), goldCtx=goldLayer.getContext('2d')
+goldLayer.hidden=true
+goldLayer.setAttribute('aria-hidden','true')
+goldLayer.style.cssText='position:fixed;inset:0;z-index:3;pointer-events:none'
+veil.before(goldLayer)
+let goldFlight
+
+// Cache the forward fireFrag core and halo at several pulse intensities.
+function goldSprites(scale,dpr){
+  const n=Math.ceil(24*scale*dpr),s=Math.max(1,.62/(scale*dpr))
+  return Array.from({length:12},(_,i)=>{
+    const c=document.createElement('canvas')
+    c.width=c.height=n
+    const ctx=c.getContext('2d'),image=ctx.createImageData(n,n)
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const r2=((x+.5-n/2)**2+(y+.5-n/2)**2)*(24/n)**2
+      const a=Math.min(1,1.25*Math.exp(-r2/(3.4*s*s)))+.13*(.5+.5*i/11)*Math.exp(-r2/38)
+      image.data.set([255,190,60,255*a],4*(y*n+x))
+    }
+    ctx.putImageData(image,0,0)
+    return c
+  })
+}
+function makeGoldFlight(){
+  const box=orbit.getBoundingClientRect(),f=spot()
+  const k=Math.min(box.width/1320,box.height/1400)
+  const ox=box.left+box.width/2-660*k,oy=box.top+box.height/2-700*k
+  const at=(x,y)=>[ox+(x+10)*2*k,oy+y*2*k]
+  const scale=ORBIT.R*2*k/(486*1080/1184)
+  const mk={x:f.x+LOGO.x*f.s,y:f.y+LOGO.y*f.s,k:LOGO.scale*f.s}
+  const {sp}=sparkPaths(at,at(ORBIT.sx,ORBIT.sy),k,scale,Math.ceil(innerHeight/scale),mk)
+  const dpr=Math.min(devicePixelRatio||1,2)
+  goldLayer.width=Math.round(innerWidth*dpr);goldLayer.height=Math.round(innerHeight*dpr)
+  goldLayer.style.width=innerWidth+'px';goldLayer.style.height=innerHeight+'px'
+  goldCtx.setTransform(dpr,0,0,dpr,0,0)
+  // The original launch spans the gaps too. Guide the last few pixels to
+  // the nearest visible yellow dash, using the native link reveal clock.
+  const {W,H}=HERO,ink=ORBIT.layers.links.getContext('2d').getImageData(0,0,W,H).data
+  const dest=[]
+  for(let i=0;i<sp.length;i+=12){
+    const x=(sp[i]*scale-ox)/k,y=(sp[i+1]*scale-oy)/k
+    let best=Infinity,mx=x,my=y
+    // The satellite obscures the first stretch of each beam.
+    for(const radius of [20,100]){
+      for(let b=Math.floor(y)-radius;b<=y+radius;b++)for(let a=Math.floor(x)-radius;a<=x+radius;a++){
+        if(a<0||a>=W||b<0||b>=H)continue
+        const p=4*(b*W+a),dist=(a+.5-x)**2+(b+.5-y)**2
+        if(dist>=best||ink[p]<240||ink[p+1]<185||ink[p+3]<240)continue
+        best=dist;mx=a+.5;my=b+.5
+      }
+      if(best<Infinity)break
+    }
+    const ds=clamp(Math.hypot((mx>>1)*2+1-2*(ORBIT.sx+10),(my>>1)*2+1-2*ORBIT.sy)/HERO.maxLink())
+    dest.push({dx:(mx-x)*k,dy:(my-y)*k,when:HERO.TIMES.links[0]+.65*ds})
+  }
+  return {sp,scale,dest,sprites:goldSprites(scale,dpr)}
+}
+const decayDuration=(DECAY.to-DECAY.from)/DECAY.rate
+function drawGold(){
+  const wind=run?.kind==='wind'
+  if((!wind&&run?.kind!=='decay')||(wind&&run.t>=5.55)){
+    goldLayer.hidden=true;return
+  }
+  // Unify the two media clocks in elapsed seconds. On a missing decay
+  // clip the wind still carries the complete swarm back to the links.
+  const elapsed=wind?decayDuration+(run.t-WIND.from)/WIND.rate:
+    Math.max(0,(video.currentTime-DECAY.from)/DECAY.rate)
+  if(elapsed<.45||(!wind&&!run.live)){goldLayer.hidden=true;return}
+  const {sp,scale,dest,sprites}=goldFlight??=makeGoldFlight()
+  const g=goldCtx
+  goldLayer.hidden=false
+  g.clearRect(0,0,innerWidth,innerHeight)
+  const width=24*scale
+  // Same gpos, phase and pulse as shaders.js. The link reveal runs from
+  // satellite to aircraft, so only the final approach needs individual timing.
+  for(let i=0;i<sp.length;i+=12){
+    const start=sp[i+8],end=sp[i+9],phase=sp[i+10],target=dest[i/12]
+    const finish=decayDuration+(target.when-WIND.from)/WIND.rate
+    const tail=ss(3.9,finish,elapsed)
+    const t=Math.max(start,5.8-elapsed+tail*(start+finish-5.8))
+    const alpha=(1-ss(end,end+.12,t))*(wind?1-ss(target.when+.15,target.when+.35,run.t):Number(decay.style.opacity))
+    if(alpha<=0)continue
+    const e=ss(start,end,t),v=1-e,A=60*Math.sin(Math.PI*e)
+    const x=v*v*v*sp[i]+3*v*v*e*sp[i+2]+3*v*e*e*sp[i+4]+e*e*e*sp[i+6]
+    const y=v*v*v*sp[i+1]+3*v*v*e*sp[i+3]+3*v*e*e*sp[i+5]+e*e*e*sp[i+7]
+    const px=x+A*(Math.sin(y*.009+t*1.6)+.6*Math.sin(x*.017-t*2.1+y*.011)+.3*Math.sin(phase*40+t*4))
+    const py=y+A*(.8*Math.sin(x*.0095-t*1.4)+.5*Math.sin(y*.019+t*1.9)+.3*Math.cos(phase*31+t*3.3))
+    const lock=1-ss(start,start+.48,t)
+    g.globalAlpha=alpha
+    g.drawImage(sprites[Math.round(5.5*(1+Math.sin(t*7+phase*50)))],
+      px*scale+lock*target.dx-width/2,py*scale+lock*target.dy-width/2,width,width)
+  }
+}
 const reference=Uint8Array.from(atob(window.FLOOR_DATA),c=>c.charCodeAt(0))
 let sandPixels,noise
 function drawBed(){
@@ -666,10 +831,18 @@ function paintForward(video,t,includeJets=true){
   const ratio=Math.min(anchor.width/1320,anchor.height/1400)*1400/778
   const launch=1-ss(1.14,2.55,t)
   const lerp=(end,start)=>end+(start-end)*launch
-  g.drawImage(video,0,0,1440,900,
-    lerp(x,anchor.x+anchor.width/2-1047.375*ratio),
-    lerp(y,anchor.y+anchor.height/2-501*ratio),
-    lerp(w,1440*ratio),lerp(h,900*ratio))
+  const fdx=lerp(x,anchor.x+anchor.width/2-1047.375*ratio)
+  const fdy=lerp(y,anchor.y+anchor.height/2-501*ratio)
+  const fdw=lerp(w,1440*ratio),fdh=lerp(h,900*ratio)
+  g.drawImage(video,0,0,1440,900,fdx,fdy,fdw,fdh)
+  if(BOTANICAL_FX.ready&&t>=2.8){
+    BOTANICAL_FX.cleanForwardFallback(g,t,fdx,fdy,fdw,fdh,ground)
+    const fx=fdw/1440,fy=fdh/900
+    const flS=LOGO.scale*TAPE.s*fx
+    const flX=fdx+(TAPE.x+LOGO.x*TAPE.s)*fx
+    const flY=fdy+(TAPE.y+LOGO.y*TAPE.s)*fy
+    BOTANICAL_FX.drawForward(g,t,flX,flY,flS,flS*1.001,true)
+  }
   if(t>=SOLID){ // melt the recording's edges into the ground where they fall inside the window
     g.globalCompositeOperation='source-over'
     const clear=ground.replace('rgb(','rgba(').replace(')',',0)')
@@ -882,7 +1055,7 @@ async function playPhone(forward){
   const mine=run={phone:true,forward,kind:'phone',width:innerWidth,time:0}
   root.dataset.playing='portrait'
   try{
-    const data=await phoneMotion.warm()
+    const [data]=await Promise.all([phoneMotion.warm(),BOTANICAL_FX.warm()])
     await document.fonts.ready
     if(run!==mine)return
     if(!phoneCanvas){
@@ -900,7 +1073,7 @@ async function playPhone(forward){
     stage.inert=nav.inert=true
     personal.hidden=false
     HERO.measurePhoneGuides()
-    const draw=phoneMotion.create(data,forward,v,wordmark.getBoundingClientRect(),orbit,intro)
+    const draw=phoneMotion.create(data,forward,v,wordmark.getBoundingClientRect(),orbit,intro,DECAY,LOGO)
     v.hidden=!!draw.ownsAll;v.style.opacity=1
     let last=0,lastAlpha,lastMood,lastCopy,lastAct,orbitHidden=false
     function update(now){
@@ -1022,6 +1195,7 @@ playBtn.onclick=async()=>{ // go back to where the switch began, then play it
 /* ---------- playback ---------- */
 const loop=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
 function rest(target=life,keepDeck=false){
+  goldLayer.hidden=true;goldFlight=null
   if(run?.phone){
     phoneMotion.hide()
     if(phoneCanvas)phoneCanvas.hidden=true
@@ -1036,7 +1210,7 @@ function rest(target=life,keepDeck=false){
   root.classList.toggle('filming',target);body.classList.remove('switching');body.classList.toggle('personal',target);body.classList.toggle('on-green',target)
   header.style.backgroundColor=header.style.borderBottomColor=''
   brand.style.opacity='';personal.hidden=!target;stage.inert=target;brand.tabIndex=target?-1:0;nav.inert=target
-  film.hidden=decay.hidden=true;decay.style.opacity=film.style.opacity=''
+  film.hidden=decay.hidden=botCanvas.hidden=true;botCtx.clearRect(0,0,botCanvas.width,botCanvas.height);decay.style.opacity=film.style.opacity=botCanvas.style.opacity=''
   root.style.backgroundColor=target?'#223f32':'';body.style.backgroundColor='';nav.style.opacity=target?0:''
   themeColor.content=target?'#223f32':'#0d0d0d'
   if(!keepDeck){resetLayers();deck.hidden=true;for(const v of Object.values(tapes)){v.pause();if(v.currentTime)v.currentTime=0}}
@@ -1057,7 +1231,7 @@ function begin(kind,rec=false){
     run.live=false;run.stuck=0;run.seen=video.currentTime
     const mine=run
     video.playbackRate=DECAY.rate
-    video.play().catch(()=>{if(run===mine)toWind()})
+    video.play().catch(()=>{if(run===mine){decay.hidden=true;toWind()}})
   }else{settle(run.t);draw(kind,run.t);film.style.opacity=1;film.hidden=false;personal.hidden=true}
   last=0;loop()
 }
@@ -1075,6 +1249,7 @@ function tick(now){
   try{run.tape?stepTape(Math.min(.25,raw)):step(Math.min(.05,raw),raw)}
   catch(e){if(run?.tape){console.warn(e);rest()}else rescue(e)}
   drawBed()
+  drawGold()
   if(run)loop()
 }
 function step(dt,raw){
@@ -1106,10 +1281,15 @@ function step(dt,raw){
   if(run.fromDune){
     if(run.over<1){run.over=Math.min(1,run.over+dt/.6);cross(run.over)}
     if(run.dir<0&&run.t<=2.5){still('fwd',2.5,{green:1,glow:0},run.over);run={kind:'wind',dir:1,t:WIND.from,blend:1,over:0};HERO.showLayers(WIND.from,false)} // the settled dune fades back in
-    else if(run.t>=FWD.to)return rest(true)
+    else if(run.t>=FWD.to){rest(true);if(!life)start();return}
     else{if(run.over===1)settle(run.t);else HERO.showLayers(run.t,true);return draw('fwd',run.t,{green:1,glow:ss(2.5,3.3,run.t)})}
   }
-  if(run.t>=span.to)return rest(run.kind==='fwd')
+  if(run.t>=span.to){
+    const target=run.kind==='fwd'
+    rest(target)
+    if(life!==target)start()
+    return
+  }
   if(run.t<=span.from&&run.dir<0)return rest(run.kind!=='fwd')
   if(run.kind==='fwd')settle(run.t)
   if(run.kind==='wind'){
@@ -1129,7 +1309,7 @@ function settle(t){ // native orbit + DOM guides stay in place underneath; trans
   film.style.maskImage=''
   HERO.showLayers(t,true)
   personal.hidden=t<6.78
-  film.style.opacity=t<6.78?1:1-ss(6.78,6.98,t)
+  film.style.opacity=botCanvas.style.opacity=t<6.78?1:1-ss(6.78,6.98,t)
 }
 let turn=0,dips=0
 async function dip(change){ // a short dissolve through the background colour
@@ -1184,6 +1364,9 @@ function go(next){
   if(run.phone)return rest(next)
   turn++
   if(run.kind==='out')return           // the fade ends first, then the new direction plays
+  // Once the flowers open, finish their bloom and play the same decay and
+  // gold flight as a click at rest, instead of rewinding the forward film.
+  if(!life&&run.kind==='fwd'&&run.t>=5.2&&run.dir!==-1&&run.cut==null)return
   if(run.tape){                        // a recording cannot run backwards: near its end let it finish, otherwise dissolve through the ground colour
     if(run.cut!=null)return             // already dissolving; it ends on whichever page is chosen last
     if(run.kind==='fwd'&&!run.live&&!run.show)dissolve(life)
@@ -1199,6 +1382,7 @@ placeMark();rest(false)
 
 let timer
 addEventListener('resize',()=>{
+  goldFlight=null
   if(run?.phone&&portraitPhone()&&innerWidth===run.width){
     HERO.measurePhoneGuides()
     placeMark()
@@ -1224,7 +1408,8 @@ film.addEventListener('webglcontextrestored',()=>{broken='';if(!run)warm()})
 
 // Inspection from the console: film.seek('fwd' | 'wind', seconds in the source clip); film.stop(); film.mode
 window.film={
-  async seek(part,t,extra){await ready();cancelAnimationFrame(raf);run=null;deck.hidden=true;root.classList.add('filming');body.classList.add('switching');body.classList.remove('personal');personal.hidden=true;film.hidden=false;film.style.opacity='';if(!extra?.particlesOnly)HERO.showLayers(t,part==='fwd');draw(part,t,extra);gl.finish()},
+  async seekDecay(t){await BOTANICAL_FX.warm();cancelAnimationFrame(raf);run=null;deck.hidden=true;film.hidden=true;botCanvas.hidden=true;personal.hidden=true;root.classList.add('filming');body.classList.add('switching');body.classList.remove('personal');body.classList.add('on-green');brand.style.opacity=0;nav.style.opacity=0;header.style.backgroundColor='#223f32';header.style.borderBottomColor='transparent';root.style.backgroundColor=body.style.backgroundColor='#223f32';if(!video.hasAttribute('src'))video.src='assets/decay.mp4';if(video.readyState<2)await new Promise((r,j)=>{video.onloadeddata=r;video.onerror=j;video.load()});video.pause();video.currentTime=t;await new Promise(r=>{video.onseeked=r});personal.hidden=false;decay.hidden=false;decay.style.opacity=1;drawClip()},
+  async seek(part,t,extra){await ready();await BOTANICAL_FX.warm();cancelAnimationFrame(raf);run=null;deck.hidden=true;decay.hidden=true;root.classList.add('filming');body.classList.add('switching');body.classList.remove('personal');personal.hidden=true;film.hidden=false;film.style.opacity='';if(!extra?.particlesOnly)HERO.showLayers(t,part==='fwd');draw(part,t,extra);gl.finish()},
   stop:()=>rest(),get kit(){return kit},get run(){return run},FWD,WIND,DECAY,
   get mode(){return !allowed()?'reduced motion':portraitPhone()?'portrait canvas':phoneOnly?'landscape dissolve':canLive()?'live':'recorded: '+whyRecorded()}
 }
